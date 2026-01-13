@@ -1,0 +1,53 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper to check if the EXISTING document belongs to the user (for Read/Delete and base Update)
+    function isOwner() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // Helper to check if the INCOMING data is tagged with the correct userId (for Create and Update)
+    // Ensures users can't create data for others or transfer ownership via update
+    function isValidUserScope() {
+      return isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /clients/{clientId} {
+      allow read: if isOwner();
+      allow create: if isValidUserScope();
+      allow update: if isOwner() && isValidUserScope();
+      allow delete: if isOwner();
+    }
+
+    match /cases/{caseId} {
+      allow read: if isOwner();
+      allow create: if isValidUserScope();
+      allow update: if isOwner() && isValidUserScope();
+      allow delete: if isOwner();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isOwner();
+      allow create: if isValidUserScope();
+      allow update: if isOwner() && isValidUserScope();
+      allow delete: if isOwner();
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isOwner();
+      allow create: if isValidUserScope();
+      allow update, delete: if false;
+    }
+  }
+}

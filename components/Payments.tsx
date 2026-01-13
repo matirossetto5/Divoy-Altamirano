@@ -1,0 +1,230 @@
+
+import React, { useState } from 'react';
+import { Payment, Client, Currency, Case } from '../types';
+import { GoogleGenAI } from "@google/genai";
+
+interface PaymentsProps {
+  payments: Payment[];
+  clients: Client[];
+  cases: Case[];
+  onAddPayment: (payment: Payment) => void;
+  onUpdatePayment: (payment: Payment) => void;
+  onDeletePayment: (paymentId: string) => void;
+}
+
+export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, onAddPayment, onUpdatePayment, onDeletePayment }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [isFetchingRate, setIsFetchingRate] = useState(false);
+  
+  const [editingId, setEditingId] = useState<string | null>(null);
+  
+  const [formData, setFormData] = useState({
+    clientId: '',
+    caseId: '',
+    amount: '',
+    currency: 'ARS' as Currency,
+    exchangeRate: '',
+    concept: '',
+    date: new Date().toISOString().split('T')[0],
+    status: 'PAGADO' as 'PAGADO' | 'PENDIENTE'
+  });
+
+  const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
+
+  const fetchBnaRate = async () => {
+    setIsFetchingRate(true);
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const response = await ai.models.generateContent({
+        model: "gemini-3-pro-preview",
+        contents: "Cotización dólar oficial venta BNA Argentina. Solo el número.",
+        config: { tools: [{ googleSearch: {} }] },
+      });
+      const match = response.text?.match(/\d+([.,]\d+)?/);
+      if (match) setFormData(prev => ({ ...prev, exchangeRate: match[0].replace(',', '.') }));
+    } catch (error) { console.error(error); } finally { setIsFetchingRate(false); }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Usamos setTimeout para permitir que el evento de submit termine antes de bloquear la UI con el confirm
+    setTimeout(() => {
+        if (window.confirm(editingId ? "¿Guardar cambios?" : "¿Confirmar cobro?")) {
+          const paymentData: Payment = {
+            id: editingId || Math.random().toString(36).substr(2, 9),
+            clientId: formData.clientId,
+            caseId: formData.caseId,
+            amount: parseFloat(formData.amount),
+            currency: formData.currency,
+            exchangeRate: formData.exchangeRate ? parseFloat(formData.exchangeRate) : undefined,
+            concept: formData.concept,
+            date: formData.date,
+            status: formData.status
+          };
+          editingId ? onUpdatePayment(paymentData) : onAddPayment(paymentData);
+          closeModal();
+        }
+    }, 50);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingId(null);
+    setFormData({ clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '', concept: '', date: new Date().toISOString().split('T')[0], status: 'PAGADO' });
+  };
+
+  const getClientName = (id: string) => {
+    const c = clients.find(c => c.id === id);
+    return c ? `${c.lastName}, ${c.firstName}` : 'Desconocido';
+  };
+
+  const getCaseTitle = (id: string) => cases.find(c => c.id === id)?.title || '---';
+
+  const confirmDelete = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
+    // Timeout para asegurar fluidez en UI antes del bloqueo nativo
+    setTimeout(() => {
+        if (window.confirm("¿Estás seguro de que quieres eliminar este cobro permanentemente?")) {
+          onDeletePayment(id);
+        }
+    }, 50);
+  };
+
+  const startEdit = (e: React.MouseEvent, payment: Payment) => {
+    e.stopPropagation();
+    setEditingId(payment.id); 
+    setFormData({ ...payment, amount: payment.amount.toString(), exchangeRate: payment.exchangeRate?.toString() || '', caseId: payment.caseId || '' }); 
+    setShowModal(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-xl font-bold text-estudio-dark">Historial de Cobros</h2>
+        <button onClick={() => setShowModal(true)} className="bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center gap-2">
+          <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+          Registrar Cobro
+        </button>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50 border-b border-slate-100">
+            <tr>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Fecha</th>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Cliente / Causa</th>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Monto</th>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Estado</th>
+              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Acciones</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50">
+            {payments.map(payment => (
+              <tr key={payment.id} className="hover:bg-slate-50/50">
+                <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
+                <td className="px-6 py-4">
+                  <p className="font-semibold text-slate-900">{getClientName(payment.clientId)}</p>
+                  <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
+                </td>
+                <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
+                <td className="px-6 py-4 font-bold text-slate-900">
+                  {payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}
+                </td>
+                <td className="px-6 py-4">
+                  <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
+                </td>
+                <td className="px-6 py-4">
+                  <div className="flex gap-2 items-center">
+                    <button 
+                      type="button"
+                      onClick={(e) => startEdit(e, payment)} 
+                      className="text-slate-500 hover:text-blue-600 p-2 transition-colors rounded-lg hover:bg-blue-50 border border-transparent hover:border-blue-100"
+                      title="Editar"
+                    >
+                      <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={(e) => confirmDelete(e, payment.id)}
+                      className="text-slate-500 hover:text-red-600 p-2 transition-colors rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100"
+                      title="Eliminar"
+                    >
+                      <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-200">
+            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center">
+              <h2 className="text-xl font-bold">{editingId ? 'Editar Cobro' : 'Registrar Cobro'}</h2>
+              <button onClick={closeModal} className="text-slate-400 hover:text-white text-2xl">&times;</button>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Cliente</label>
+                <select required className="w-full px-4 py-2 border rounded-xl" value={formData.clientId} onChange={e => setFormData({...formData, clientId: e.target.value, caseId: ''})}>
+                  <option value="">Seleccionar cliente...</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.lastName}, {c.firstName}</option>)}
+                </select>
+              </div>
+              
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Causa / Expediente</label>
+                <select required className="w-full px-4 py-2 border rounded-xl bg-slate-50" value={formData.caseId} onChange={e => setFormData({...formData, caseId: e.target.value})} disabled={!formData.clientId}>
+                  <option value="">Seleccionar causa...</option>
+                  {availableCases.map(c => <option key={c.id} value={c.id}>{c.title} ({c.currency})</option>)}
+                  {availableCases.length === 0 && formData.clientId && <option disabled>Sin causas activas</option>}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Monto</label>
+                  <input required type="number" step="0.01" className="w-full px-4 py-2 border rounded-xl" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Moneda</label>
+                  <select className="w-full px-4 py-2 border rounded-xl" value={formData.currency} onChange={e => setFormData({...formData, currency: e.target.value as Currency})}>
+                    <option value="ARS">ARS</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div className="flex justify-between items-center mb-2">
+                  <label className="block text-xs font-bold text-estudio-dark">Cotización Dólar BNA</label>
+                  <button type="button" onClick={fetchBnaRate} disabled={isFetchingRate} className="text-[10px] bg-white text-estudio-dark px-3 py-1 rounded-lg border shadow-sm">
+                    {isFetchingRate ? '⌛' : '✨ Obtener'}
+                  </button>
+                </div>
+                <input type="number" step="0.01" placeholder="Ej: 1100.50" className="w-full px-4 py-2 border rounded-xl bg-white font-bold" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: e.target.value})} />
+              </div>
+
+              <input required type="text" placeholder="Concepto (Ej: Adelanto)" className="w-full px-4 py-2 border rounded-xl" value={formData.concept} onChange={e => setFormData({...formData, concept: e.target.value})} />
+              
+              <div className="grid grid-cols-2 gap-4">
+                <input required type="date" className="w-full px-4 py-2 border rounded-xl" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
+                <select className="w-full px-4 py-2 border rounded-xl" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})}>
+                  <option value="PAGADO">Cobrado</option>
+                  <option value="PENDIENTE">Pendiente</option>
+                </select>
+              </div>
+
+              <button type="submit" className="w-full bg-estudio-dark text-white font-bold py-3 rounded-xl hover:bg-estudio-primary shadow-lg">Confirmar</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
