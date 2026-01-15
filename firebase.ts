@@ -1,7 +1,11 @@
-
-import firebase from "firebase/compat/app";
-import "firebase/compat/auth";
+import { initializeApp } from "firebase/app";
+import * as firebaseAuth from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+
+// --- INSTRUCCIONES ---
+// 1. Ve a la consola de Firebase: https://console.firebase.google.com/
+// 2. Entra a "Configuración del proyecto" -> "General" -> "Tus apps".
+// 3. Copia el objeto 'firebaseConfig' y reemplaza el siguiente bloque:
 
 const firebaseConfig = {
   apiKey: "AIzaSyBLtW1rvLTVzs9fmSdT9REssoQG7qCWlss",
@@ -13,9 +17,13 @@ const firebaseConfig = {
   measurementId: "G-BWTPFB45D1"
 };
 
-// Inicialización de Firebase con compatibilidad para Auth
-const app = firebase.initializeApp(firebaseConfig);
-export const auth = firebase.auth();
-export const db = getFirestore(app);
+// Validación de seguridad para desarrollo
+if (firebaseConfig.apiKey === "TU_API_KEY") {
+  console.error("%c⚠️ ERROR CRÍTICO: Firebase no está configurado.", "color: red; font-size: 16px; font-weight: bold;");
+  console.error("Edita el archivo 'firebase.ts' y pega tus credenciales reales de Firebase Console para que la app funcione.");
+}
 
+const app = initializeApp(firebaseConfig);
+export const auth = firebaseAuth.getAuth(app);
+export const db = getFirestore(app);
 export default app;

@@ -1,52 +1,55 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Helper to check if user is authenticated
+    // Función para verificar si el usuario está identificado
     function isAuthenticated() {
       return request.auth != null;
     }
     
-    // Helper to check if the EXISTING document belongs to the user (for Read/Delete and base Update)
-    function isOwner() {
-      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    // Función para verificar si el usuario es dueño del documento o si el documento no tiene dueño (datos antiguos)
+    function canAccess() {
+      return isAuthenticated() && (
+        !("userId" in resource.data) || 
+        resource.data.userId == request.auth.uid
+      );
     }
 
-    // Helper to check if the INCOMING data is tagged with the correct userId (for Create and Update)
-    // Ensures users can't create data for others or transfer ownership via update
-    function isValidUserScope() {
-      return isAuthenticated() && request.resource.data.userId == request.auth.uid;
+    // Función para verificar que el nuevo documento tenga el ID del usuario actual
+    function isSettingCorrectOwner() {
+      return request.resource.data.userId == request.auth.uid;
     }
 
+    // Reglas para la colección de usuarios
     match /users/{userId} {
       allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Reglas para Clientes
     match /clients/{clientId} {
-      allow read: if isOwner();
-      allow create: if isValidUserScope();
-      allow update: if isOwner() && isValidUserScope();
-      allow delete: if isOwner();
+      allow read, delete: if canAccess();
+      allow create: if isAuthenticated() && isSettingCorrectOwner();
+      allow update: if canAccess() && isSettingCorrectOwner();
     }
 
+    // Reglas para Causas / Expedientes
     match /cases/{caseId} {
-      allow read: if isOwner();
-      allow create: if isValidUserScope();
-      allow update: if isOwner() && isValidUserScope();
-      allow delete: if isOwner();
+      allow read, delete: if canAccess();
+      allow create: if isAuthenticated() && isSettingCorrectOwner();
+      allow update: if canAccess() && isSettingCorrectOwner();
     }
 
+    // Reglas para Cobros / Pagos
     match /payments/{paymentId} {
-      allow read: if isOwner();
-      allow create: if isValidUserScope();
-      allow update: if isOwner() && isValidUserScope();
-      allow delete: if isOwner();
+      allow read, delete: if canAccess();
+      allow create: if isAuthenticated() && isSettingCorrectOwner();
+      allow update: if canAccess() && isSettingCorrectOwner();
     }
 
+    // Reglas para Logs de Auditoría
     match /audit_logs/{logId} {
-      allow read: if isOwner();
-      allow create: if isValidUserScope();
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isSettingCorrectOwner();
       allow update, delete: if false;
     }
   }

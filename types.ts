@@ -53,6 +53,8 @@ export interface User {
   name: string;
   role: 'admin' | 'abogado' | 'secretaria';
   avatar?: string;
+  // Added optional email property to match usage in App.tsx
+  email?: string;
 }
 
 export interface AppState {
