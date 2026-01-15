@@ -22,6 +22,7 @@ export const Clients: React.FC<ClientsProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
   
   const [clientForm, setClientForm] = useState({ firstName: '', lastName: '', email: '', phone: '' });
 
@@ -31,11 +32,49 @@ export const Clients: React.FC<ClientsProps> = ({
     title: '', description: '', totalFees: '', currency: 'ARS' as Currency, status: 'ACTIVO' as 'ACTIVO' | 'CERRADO'
   });
 
-  const handleCreateClient = (e: React.FormEvent) => {
+  const handleCreateOrUpdateClient = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddClient({ ...clientForm, id: '', createdAt: new Date().toISOString() });
+    if (editingClientId) {
+      // Modo Edición
+      const originalClient = clients.find(c => c.id === editingClientId);
+      if (originalClient) {
+        onUpdateClient({
+          ...originalClient,
+          firstName: clientForm.firstName,
+          lastName: clientForm.lastName,
+          email: clientForm.email,
+          phone: clientForm.phone
+        });
+      }
+    } else {
+      // Modo Creación
+      onAddClient({ ...clientForm, id: '', createdAt: new Date().toISOString() });
+    }
+    closeModal();
+  };
+
+  const openCreateModal = () => {
     setClientForm({ firstName: '', lastName: '', email: '', phone: '' });
+    setEditingClientId(null);
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (client: Client, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setClientForm({ 
+      firstName: client.firstName, 
+      lastName: client.lastName, 
+      email: client.email, 
+      phone: client.phone 
+    });
+    setEditingClientId(client.id);
+    setShowAddModal(true);
+  };
+
+  const closeModal = () => {
     setShowAddModal(false);
+    setEditingClientId(null);
+    setClientForm({ firstName: '', lastName: '', email: '', phone: '' });
   };
 
   const handleDeleteClient = () => {
@@ -90,7 +129,7 @@ export const Clients: React.FC<ClientsProps> = ({
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <button onClick={() => setShowAddModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95">
+        <button onClick={openCreateModal} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95">
           <span>+</span> Nuevo Cliente
         </button>
       </div>
@@ -121,6 +160,13 @@ export const Clients: React.FC<ClientsProps> = ({
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <button onClick={() => setSelectedClient(client)} className="text-slate-600 hover:text-blue-600 font-bold text-sm bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">Ficha</button>
+                      <button 
+                        onClick={(e) => openEditModal(client, e)} 
+                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="Editar cliente"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                      </button>
                       <button 
                         onClick={(e) => { e.stopPropagation(); setClientToDelete(client); }} 
                         className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -155,6 +201,9 @@ export const Clients: React.FC<ClientsProps> = ({
                 <button onClick={() => setSelectedClient(client)} className="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg font-bold text-sm text-center active:bg-slate-200">
                    Ver Ficha
                 </button>
+                <button onClick={(e) => openEditModal(client, e)} className="w-10 flex items-center justify-center bg-blue-50 text-blue-500 rounded-lg active:bg-blue-100">
+                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                </button>
                 <button onClick={() => setClientToDelete(client)} className="w-10 flex items-center justify-center bg-red-50 text-red-500 rounded-lg active:bg-red-100">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                 </button>
@@ -169,19 +218,23 @@ export const Clients: React.FC<ClientsProps> = ({
          </div>
       )}
 
-      {/* Modal Alta Cliente */}
+      {/* Modal Alta/Edición Cliente */}
       {showAddModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-xl font-bold mb-4 text-estudio-dark">Alta de Cliente</h2>
-            <form onSubmit={handleCreateClient} className="space-y-4">
+            <h2 className="text-xl font-bold mb-4 text-estudio-dark">
+                {editingClientId ? 'Editar Cliente' : 'Alta de Cliente'}
+            </h2>
+            <form onSubmit={handleCreateOrUpdateClient} className="space-y-4">
               <input required placeholder="Apellido" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.lastName} onChange={e => setClientForm({...clientForm, lastName: e.target.value})} />
               <input required placeholder="Nombre" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.firstName} onChange={e => setClientForm({...clientForm, firstName: e.target.value})} />
               <input placeholder="Teléfono" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.phone} onChange={e => setClientForm({...clientForm, phone: e.target.value})} />
               <input type="email" placeholder="Email" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.email} onChange={e => setClientForm({...clientForm, email: e.target.value})} />
               <div className="flex gap-2 justify-end pt-4">
-                <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 font-bold text-slate-500 hover:text-slate-700 transition-colors">Cancelar</button>
-                <button type="submit" className="px-6 py-2 bg-estudio-dark text-white rounded-xl font-bold hover:bg-estudio-primary transition-colors shadow-lg">Guardar</button>
+                <button type="button" onClick={closeModal} className="px-4 py-2 font-bold text-slate-500 hover:text-slate-700 transition-colors">Cancelar</button>
+                <button type="submit" className="px-6 py-2 bg-estudio-dark text-white rounded-xl font-bold hover:bg-estudio-primary transition-colors shadow-lg">
+                    {editingClientId ? 'Actualizar' : 'Guardar'}
+                </button>
               </div>
             </form>
           </div>
