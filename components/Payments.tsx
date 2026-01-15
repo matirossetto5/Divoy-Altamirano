@@ -63,10 +63,23 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const fetchBnaRate = async () => {
     setIsFetchingRate(true);
     try {
+      // 1. Asegurar que process.env.API_KEY tenga valor desde Vite env
+      // @ts-ignore
+      if (!process.env.API_KEY) {
+        try {
+           // @ts-ignore
+           const metaEnv = import.meta.env;
+           // @ts-ignore
+           process.env.API_KEY = metaEnv?.VITE_API_KEY || metaEnv?.VITE_GOOGLE_GENAI_API_KEY || metaEnv?.GOOGLE_API_KEY;
+        } catch (e) {
+           console.warn("No se pudo acceder a import.meta.env");
+        }
+      }
+
       // @ts-ignore
       const apiKey = process.env.API_KEY;
       if (!apiKey) {
-        throw new Error("Clave de API no encontrada. Asegúrese de configurar VITE_API_KEY en su archivo .env");
+        throw new Error("Clave de API no encontrada. Asegúrate de tener VITE_API_KEY en tu archivo .env y reiniciar el servidor.");
       }
 
       const ai = new GoogleGenAI({ apiKey: apiKey });
@@ -89,7 +102,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       }
     } catch (error: any) { 
         console.error(error);
-        alert("Error al obtener cotización: " + (error.message || "Error desconocido"));
+        alert("Error: " + (error.message || "Error desconocido al consultar cotización."));
     } finally { 
         setIsFetchingRate(false); 
     }
