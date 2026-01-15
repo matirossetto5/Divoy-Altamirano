@@ -18,6 +18,7 @@ const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<'dashboard' | 'clients' | 'payments' | 'profile'>('dashboard');
   const [loading, setLoading] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   const [state, setState] = useState<AppState>({
     clients: [],
@@ -263,31 +264,65 @@ const App: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
-      <Sidebar currentView={view} setView={setView} user={state.currentUser} onLogout={handleLogout} />
-      <main className="flex-1 lg:ml-64 p-4 md:p-8">
-        <header className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800">
-              {view === 'dashboard' ? 'Panel Principal' : view === 'clients' ? 'Clientes' : view === 'payments' ? 'Cobros' : 'Perfil'}
-            </h1>
-            <p className="text-slate-500">Estudio Jurídico | {user.name}</p>
+      <Sidebar 
+        currentView={view} 
+        setView={setView} 
+        user={state.currentUser} 
+        onLogout={handleLogout} 
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+      />
+      
+      <main className="flex-1 lg:ml-64 w-full">
+        {/* Mobile Header */}
+        <div className="lg:hidden bg-white border-b border-slate-200 p-4 sticky top-0 z-30 flex items-center justify-between">
+           <div className="flex items-center gap-3">
+             <button 
+               onClick={() => setMobileMenuOpen(true)}
+               className="p-2 -ml-2 text-slate-600 hover:bg-slate-50 rounded-lg"
+             >
+               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+             </button>
+             <h1 className="font-bold text-lg text-slate-800 truncate">Divoy-Altamirano</h1>
+           </div>
+           <div className="w-8 h-8 rounded-full bg-estudio-primary text-white flex items-center justify-center text-xs font-bold">
+              {user.name.charAt(0)}
+           </div>
+        </div>
+
+        <div className="p-4 md:p-8">
+          <header className="hidden lg:flex mb-8 flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-800">
+                {view === 'dashboard' ? 'Panel Principal' : view === 'clients' ? 'Clientes' : view === 'payments' ? 'Cobros' : 'Perfil'}
+              </h1>
+              <p className="text-slate-500">Estudio Jurídico | {user.name}</p>
+            </div>
+          </header>
+
+          {/* Mobile Title for context */}
+          <div className="lg:hidden mb-6">
+             <h2 className="text-xl font-bold text-slate-800">
+                {view === 'dashboard' ? 'Panel Principal' : view === 'clients' ? 'Clientes' : view === 'payments' ? 'Cobros' : 'Perfil'}
+             </h2>
           </div>
-        </header>
-        {view === 'dashboard' && <Dashboard state={state} />}
-        {view === 'clients' && (
-          <Clients 
-            clients={state.clients} cases={state.cases} payments={state.payments}
-            onAddClient={addClient} onUpdateClient={updateClient} onDeleteClient={deleteClient}
-            onAddCase={addCase} onUpdateCase={updateCase} onDeleteCase={deleteCase}
-          />
-        )}
-        {view === 'payments' && (
-          <Payments 
-            payments={state.payments} clients={state.clients} cases={state.cases}
-            onAddPayment={addPayment} onUpdatePayment={updatePayment} onDeletePayment={deletePayment}
-          />
-        )}
-        {view === 'profile' && <Profile user={state.currentUser} onUpdate={updateUser} activityLogs={state.activityLogs} />}
+
+          {view === 'dashboard' && <Dashboard state={state} />}
+          {view === 'clients' && (
+            <Clients 
+              clients={state.clients} cases={state.cases} payments={state.payments}
+              onAddClient={addClient} onUpdateClient={updateClient} onDeleteClient={deleteClient}
+              onAddCase={addCase} onUpdateCase={updateCase} onDeleteCase={deleteCase}
+            />
+          )}
+          {view === 'payments' && (
+            <Payments 
+              payments={state.payments} clients={state.clients} cases={state.cases}
+              onAddPayment={addPayment} onUpdatePayment={updatePayment} onDeletePayment={deletePayment}
+            />
+          )}
+          {view === 'profile' && <Profile user={state.currentUser} onUpdate={updateUser} activityLogs={state.activityLogs} />}
+        </div>
       </main>
     </div>
   );

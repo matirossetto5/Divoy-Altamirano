@@ -95,66 +95,68 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold text-estudio-dark">Historial de Cobros</h2>
         <button onClick={() => setShowModal(true)} className="bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center gap-2">
-          <span>+</span> Registrar Cobro
+          <span>+</span> Registrar
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
-        <table className="w-full text-left">
-          <thead className="bg-slate-50 border-b border-slate-100">
-            <tr>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Fecha</th>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Cliente / Causa</th>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Monto</th>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Estado</th>
-              <th className="px-6 py-4 text-sm font-semibold text-slate-600">Acciones</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50">
-            {payments.map(payment => (
-              <tr key={payment.id} className="hover:bg-slate-50/50 transition-colors">
-                <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
-                <td className="px-6 py-4">
-                  <p className="font-semibold text-slate-900">{getClientName(payment.clientId)}</p>
-                  <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
-                </td>
-                <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
-                <td className="px-6 py-4 font-bold text-slate-900">
-                  {payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}
-                </td>
-                <td className="px-6 py-4">
-                  <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex gap-2 items-center">
-                    <button 
-                      type="button"
-                      onClick={(e) => startEdit(e, payment)} 
-                      className="text-slate-500 hover:text-blue-600 p-2 transition-colors rounded-lg hover:bg-blue-50 border border-transparent hover:border-blue-100"
-                      title="Editar"
-                    >
-                      <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }}
-                      className="text-slate-500 hover:text-red-600 p-2 transition-colors rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100"
-                      title="Eliminar"
-                    >
-                      <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {payments.length === 0 && (
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left whitespace-nowrap">
+            <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay cobros registrados.</td>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Fecha</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Cliente / Causa</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Monto</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Estado</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Acciones</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {payments.map(payment => (
+                <tr key={payment.id} className="hover:bg-slate-50/50 transition-colors">
+                  <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
+                  <td className="px-6 py-4">
+                    <p className="font-semibold text-slate-900">{getClientName(payment.clientId)}</p>
+                    <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
+                  </td>
+                  <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
+                  <td className="px-6 py-4 font-bold text-slate-900">
+                    {payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex gap-2 items-center">
+                      <button 
+                        type="button"
+                        onClick={(e) => startEdit(e, payment)} 
+                        className="text-slate-500 hover:text-blue-600 p-2 transition-colors rounded-lg hover:bg-blue-50 border border-transparent hover:border-blue-100"
+                        title="Editar"
+                      >
+                        <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                      </button>
+                      <button 
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }}
+                        className="text-slate-500 hover:text-red-600 p-2 transition-colors rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100"
+                        title="Eliminar"
+                      >
+                        <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {payments.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay cobros registrados.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Modal Registro/Edición */}

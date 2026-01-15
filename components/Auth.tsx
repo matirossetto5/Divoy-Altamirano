@@ -59,13 +59,20 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-estudio-dark p-6">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-estudio-dark p-6">
+      <div className="mb-8">
+        <img 
+            src="https://static.wixstatic.com/media/25baa1_df2d99c638bf413ca55e1263aad79b8a~mv2.png/v1/crop/x_289,y_839,w_1672,h_571/fill/w_228,h_77,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Divoy-Altamirano%20-%20Estudio%20Jur%C3%ADdico-21.png" 
+            alt="Divoy-Altamirano Logo" 
+            className="h-20 object-contain filter brightness-110"
+        />
+      </div>
       <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden p-8">
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-slate-800">
-            {authMode === 'login' ? 'Estudio Jurídico' : authMode === 'register' ? 'Nuevo Acceso' : 'Recuperar'}
+            {authMode === 'login' ? 'Bienvenido' : authMode === 'register' ? 'Nuevo Acceso' : 'Recuperar'}
           </h2>
-          <p className="text-xs text-slate-400 mt-2">Acceso Seguro Firebase</p>
+          <p className="text-xs text-slate-400 mt-2">Sistema de Gestión de Honorarios</p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm border border-red-100">{error}</div>}

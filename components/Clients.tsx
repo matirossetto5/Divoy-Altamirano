@@ -82,62 +82,64 @@ export const Clients: React.FC<ClientsProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between gap-4">
+      <div className="flex flex-col sm:flex-row justify-between gap-4">
         <input 
           placeholder="Buscar por nombre o apellido..." 
-          className="flex-1 max-w-xs px-4 py-2 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-estudio-primary/20"
+          className="flex-1 w-full sm:max-w-xs px-4 py-3 sm:py-2 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-estudio-primary/20 text-base"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <button onClick={() => setShowAddModal(true)} className="bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-2 rounded-xl font-bold shadow-lg flex items-center gap-2">
+        <button onClick={() => setShowAddModal(true)} className="bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2">
           <span>+</span> Nuevo Cliente
         </button>
       </div>
 
       <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
-        <table className="w-full text-left">
-          <thead className="bg-slate-50 border-b">
-            <tr>
-              <th className="px-6 py-4 text-sm font-bold text-slate-600">Cliente</th>
-              <th className="px-6 py-4 text-sm font-bold text-slate-600">Expedientes</th>
-              <th className="px-6 py-4 text-sm font-bold text-slate-600 text-right">Acciones</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {filteredClients.map(client => (
-              <tr key={client.id} className="hover:bg-slate-50 transition-colors">
-                <td className="px-6 py-4">
-                  <p className="font-bold text-slate-900 uppercase">{client.lastName}, {client.firstName}</p>
-                  <p className="text-xs text-slate-500">{client.phone}</p>
-                </td>
-                <td className="px-6 py-4">
-                  <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold border border-blue-100">
-                    {cases.filter(c => c.clientId === client.id).length} Causas
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-right">
-                  <div className="flex justify-end gap-2">
-                    <button onClick={() => setSelectedClient(client)} className="text-slate-600 hover:text-blue-600 font-bold text-sm bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">Ficha</button>
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); setClientToDelete(client); }} 
-                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      title="Eliminar cliente"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {filteredClients.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left whitespace-nowrap">
+            <thead className="bg-slate-50 border-b">
               <tr>
-                <td colSpan={3} className="px-6 py-8 text-center text-slate-400">
-                  No se encontraron clientes.
-                </td>
+                <th className="px-6 py-4 text-sm font-bold text-slate-600">Cliente</th>
+                <th className="px-6 py-4 text-sm font-bold text-slate-600">Expedientes</th>
+                <th className="px-6 py-4 text-sm font-bold text-slate-600 text-right">Acciones</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y">
+              {filteredClients.map(client => (
+                <tr key={client.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="px-6 py-4">
+                    <p className="font-bold text-slate-900 uppercase">{client.lastName}, {client.firstName}</p>
+                    <p className="text-xs text-slate-500">{client.phone}</p>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold border border-blue-100">
+                      {cases.filter(c => c.clientId === client.id).length} Causas
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex justify-end gap-2">
+                      <button onClick={() => setSelectedClient(client)} className="text-slate-600 hover:text-blue-600 font-bold text-sm bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">Ficha</button>
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); setClientToDelete(client); }} 
+                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                        title="Eliminar cliente"
+                      >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filteredClients.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="px-6 py-8 text-center text-slate-400">
+                    No se encontraron clientes.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Modal Alta Cliente */}
@@ -195,7 +197,7 @@ export const Clients: React.FC<ClientsProps> = ({
       {selectedClient && (
         <div className="fixed inset-0 bg-slate-900/60 z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-4xl h-[90vh] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom-4 duration-300">
-            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center">
+            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center shrink-0">
               <div>
                 <h2 className="text-xl font-bold">{selectedClient.lastName}, {selectedClient.firstName}</h2>
                 <p className="text-xs text-slate-400">Expedientes y Honorarios</p>
@@ -203,7 +205,7 @@ export const Clients: React.FC<ClientsProps> = ({
               <button onClick={() => setSelectedClient(null)} className="text-2xl text-slate-400 hover:text-white transition-colors">&times;</button>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-6 bg-slate-50 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 custom-scrollbar">
                <div className="flex justify-between items-center mb-6">
                  <h3 className="font-bold text-slate-700 flex items-center gap-2">
                     <span>📁</span> Causas Judiciales / Administrativas
@@ -221,7 +223,7 @@ export const Clients: React.FC<ClientsProps> = ({
                    </div>
                    <input required placeholder="Título del Expediente / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
                    <textarea placeholder="Descripción adicional..." className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" rows={2} value={caseForm.description} onChange={e => setCaseForm({...caseForm, description: e.target.value})} />
-                   <div className="grid grid-cols-2 gap-4">
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <input type="number" placeholder="Honorarios Pactados" className="w-full p-3 border rounded-xl" value={caseForm.totalFees} onChange={e => setCaseForm({...caseForm, totalFees: e.target.value})} />
                       <select className="w-full p-3 border rounded-xl bg-white" value={caseForm.currency} onChange={e => setCaseForm({...caseForm, currency: e.target.value as Currency})}>
                         <option value="ARS">ARS</option>
@@ -243,7 +245,7 @@ export const Clients: React.FC<ClientsProps> = ({
 
                    return (
                      <div key={c.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative group hover:shadow-md transition-shadow">
-                        <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="absolute top-4 right-4 flex gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
                            <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 hover:bg-blue-50 rounded transition-colors" title="Editar">✏️</button>
                            {/* Para simplificar, el borrado de causa usa confirm simple, idealmente también debería ser modal pero es menos crítico aquí */}
                            <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors" title="Borrar">🗑️</button>
