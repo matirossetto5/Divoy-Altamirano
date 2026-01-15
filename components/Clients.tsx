@@ -150,8 +150,8 @@ export const Clients: React.FC<ClientsProps> = ({
             <form onSubmit={handleCreateClient} className="space-y-4">
               <input required placeholder="Apellido" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.lastName} onChange={e => setClientForm({...clientForm, lastName: e.target.value})} />
               <input required placeholder="Nombre" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.firstName} onChange={e => setClientForm({...clientForm, firstName: e.target.value})} />
-              <input required placeholder="Teléfono" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.phone} onChange={e => setClientForm({...clientForm, phone: e.target.value})} />
-              <input required type="email" placeholder="Email" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.email} onChange={e => setClientForm({...clientForm, email: e.target.value})} />
+              <input placeholder="Teléfono" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.phone} onChange={e => setClientForm({...clientForm, phone: e.target.value})} />
+              <input type="email" placeholder="Email" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.email} onChange={e => setClientForm({...clientForm, email: e.target.value})} />
               <div className="flex gap-2 justify-end pt-4">
                 <button type="button" onClick={() => setShowAddModal(false)} className="px-4 py-2 font-bold text-slate-500 hover:text-slate-700 transition-colors">Cancelar</button>
                 <button type="submit" className="px-6 py-2 bg-estudio-dark text-white rounded-xl font-bold hover:bg-estudio-primary transition-colors shadow-lg">Guardar</button>

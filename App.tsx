@@ -78,11 +78,12 @@ const App: React.FC = () => {
       return;
     }
 
-    // Consultas filtradas por usuario
-    const qClients = query(collection(db, "clients"), where("userId", "==", user.id));
-    const qCases = query(collection(db, "cases"), where("userId", "==", user.id));
-    const qPayments = query(collection(db, "payments"), where("userId", "==", user.id));
-    const qLogs = query(collection(db, "audit_logs"), where("userId", "==", user.id));
+    // Consultas GLOBALES (Todos ven todo)
+    // Se han removido los filtros where("userId", "==", user.id) para compartir información
+    const qClients = query(collection(db, "clients"));
+    const qCases = query(collection(db, "cases"));
+    const qPayments = query(collection(db, "payments"));
+    const qLogs = query(collection(db, "audit_logs"));
 
     const unsubClients = onSnapshot(qClients, (snapshot) => {
       const clientsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Client));
@@ -167,6 +168,7 @@ const App: React.FC = () => {
     if (!user) return;
     const { id, ...data } = client;
     try {
+      // Se mantiene el userId para saber quién lo creó, aunque todos puedan verlo
       await addDoc(collection(db, "clients"), { ...data, userId: user.id });
       logActivity('CREATE', 'CLIENT', `Cliente: ${client.lastName}`);
     } catch (e) { console.error(e); alert("Error al guardar cliente"); }

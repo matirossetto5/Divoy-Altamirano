@@ -1,5 +1,6 @@
 
 export type Currency = 'ARS' | 'USD';
+export type Location = 'PICO' | 'BA';
 
 export interface Case {
   id: string;
@@ -21,7 +22,7 @@ export interface Client {
   email: string;
   phone: string;
   createdAt: string;
-  // Campos obsoletos mantenidos opcionalmente para migración, pero ya no se usan en la UI principal
+  // Campos obsoletos mantenidos opcionalmente para migración
   caseInfo?: string; 
   totalFees?: number;
 }
@@ -30,12 +31,13 @@ export interface Payment {
   id: string;
   userId?: string;
   clientId: string;
-  caseId: string; // Nuevo: El pago pertenece a una causa específica
+  caseId: string;
   amount: number;
   currency: Currency;
   exchangeRate?: number;
   date: string;
   concept: string;
+  location: Location; // Nuevo campo para diferenciar sedes
   status: 'PAGADO' | 'PENDIENTE';
 }
 
@@ -53,13 +55,12 @@ export interface User {
   name: string;
   role: 'admin' | 'abogado' | 'secretaria';
   avatar?: string;
-  // Added optional email property to match usage in App.tsx
   email?: string;
 }
 
 export interface AppState {
   clients: Client[];
-  cases: Case[]; // Nueva colección en el estado
+  cases: Case[];
   payments: Payment[];
   currentUser: User | null;
   activityLogs: ActivityLog[];

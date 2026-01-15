@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Payment, Client, Currency, Case } from '../types';
+import { Payment, Client, Currency, Case, Location } from '../types';
 import { GoogleGenAI } from "@google/genai";
 
 interface PaymentsProps {
@@ -26,7 +26,8 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
     exchangeRate: '',
     concept: '',
     date: new Date().toISOString().split('T')[0],
-    status: 'PAGADO' as 'PAGADO' | 'PENDIENTE'
+    status: 'PAGADO' as 'PAGADO' | 'PENDIENTE',
+    location: 'PICO' as Location
   });
 
   const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
@@ -47,7 +48,6 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Se elimina window.confirm para una experiencia más fluida. El usuario ya está en un modal explícito de "Guardar".
     const paymentData: Payment = {
       id: editingId || Math.random().toString(36).substr(2, 9),
       clientId: formData.clientId,
@@ -57,7 +57,8 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       exchangeRate: formData.exchangeRate ? parseFloat(formData.exchangeRate) : undefined,
       concept: formData.concept,
       date: formData.date,
-      status: formData.status
+      status: formData.status,
+      location: formData.location
     };
     editingId ? onUpdatePayment(paymentData) : onAddPayment(paymentData);
     closeModal();
@@ -73,7 +74,11 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const closeModal = () => {
     setShowModal(false);
     setEditingId(null);
-    setFormData({ clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '', concept: '', date: new Date().toISOString().split('T')[0], status: 'PAGADO' });
+    setFormData({ 
+      clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '', 
+      concept: '', date: new Date().toISOString().split('T')[0], status: 'PAGADO',
+      location: 'PICO' 
+    });
   };
 
   const getClientName = (id: string) => {
@@ -86,7 +91,13 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const startEdit = (e: React.MouseEvent, payment: Payment) => {
     e.stopPropagation();
     setEditingId(payment.id); 
-    setFormData({ ...payment, amount: payment.amount.toString(), exchangeRate: payment.exchangeRate?.toString() || '', caseId: payment.caseId || '' }); 
+    setFormData({ 
+      ...payment, 
+      amount: payment.amount.toString(), 
+      exchangeRate: payment.exchangeRate?.toString() || '', 
+      caseId: payment.caseId || '',
+      location: payment.location || 'PICO'
+    }); 
     setShowModal(true);
   };
 
@@ -105,6 +116,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Fecha</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Caja / Sede</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Cliente / Causa</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Monto</th>
@@ -116,6 +128,15 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               {payments.map(payment => (
                 <tr key={payment.id} className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
+                  <td className="px-6 py-4">
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md border ${
+                      payment.location === 'BA' 
+                        ? 'bg-purple-50 text-purple-700 border-purple-100' 
+                        : 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                    }`}>
+                      {payment.location === 'BA' ? 'Bs. As.' : 'Gral. Pico'}
+                    </span>
+                  </td>
                   <td className="px-6 py-4">
                     <p className="font-semibold text-slate-900">{getClientName(payment.clientId)}</p>
                     <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
@@ -151,7 +172,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               ))}
               {payments.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay cobros registrados.</td>
+                  <td colSpan={7} className="px-6 py-8 text-center text-slate-400">No hay cobros registrados.</td>
                 </tr>
               )}
             </tbody>
@@ -168,6 +189,21 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               <button onClick={closeModal} className="text-slate-400 hover:text-white text-2xl transition-colors">&times;</button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              
+              <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Caja / Sede</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className={`cursor-pointer flex items-center justify-center py-2 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
+                    <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => setFormData({...formData, location: 'PICO'})} className="hidden" />
+                    📍 Gral. Pico
+                  </label>
+                  <label className={`cursor-pointer flex items-center justify-center py-2 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'BA' ? 'bg-white border-purple-500 text-purple-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
+                    <input type="radio" name="location" value="BA" checked={formData.location === 'BA'} onChange={() => setFormData({...formData, location: 'BA'})} className="hidden" />
+                    📍 Buenos Aires
+                  </label>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Cliente</label>
                 <select required className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.clientId} onChange={e => setFormData({...formData, clientId: e.target.value, caseId: ''})}>
