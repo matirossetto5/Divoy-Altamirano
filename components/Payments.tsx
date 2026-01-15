@@ -63,15 +63,36 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const fetchBnaRate = async () => {
     setIsFetchingRate(true);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      // @ts-ignore
+      const apiKey = process.env.API_KEY;
+      if (!apiKey) {
+        throw new Error("Clave de API no configurada (API_KEY)");
+      }
+
+      const ai = new GoogleGenAI({ apiKey: apiKey });
       const response = await ai.models.generateContent({
-        model: "gemini-3-pro-preview",
-        contents: "Cotización dólar oficial venta BNA Argentina. Solo el número.",
+        model: "gemini-3-flash-preview",
+        contents: "Dime la cotización de VENTA del dólar oficial del Banco Nación Argentina (BNA) de hoy. Responde SOLO con el número (ej: 1050.00).",
         config: { tools: [{ googleSearch: {} }] },
       });
-      const match = response.text?.match(/\d+([.,]\d+)?/);
-      if (match) setFormData(prev => ({ ...prev, exchangeRate: match[0].replace(',', '.') }));
-    } catch (error) { console.error(error); } finally { setIsFetchingRate(false); }
+      
+      const text = response.text || "";
+      // Busca un número que pueda tener coma o punto decimal
+      const match = text.match(/\d+([.,]\d+)?/);
+      
+      if (match) {
+        // Normaliza la coma a punto
+        const rate = match[0].replace(',', '.');
+        setFormData(prev => ({ ...prev, exchangeRate: rate }));
+      } else {
+        alert("No se encontró una cotización clara en la respuesta.");
+      }
+    } catch (error: any) { 
+        console.error(error);
+        alert("Error al obtener cotización: " + (error.message || "Error desconocido"));
+    } finally { 
+        setIsFetchingRate(false); 
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {

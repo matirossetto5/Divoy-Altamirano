@@ -8,9 +8,10 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script>
-      // Polyfill simple para que 'process' exista en el navegador
-      // y no rompa librerías que lo buscan.
-      window.process = { env: {} };
+      // Polyfill para que 'process' exista en el navegador si no está definido
+      // Esto previene errores en librerías que asumen entorno Node,
+      // pero intenta preservar valores si el bundler los inyectó.
+      window.process = window.process || { env: {} };
 
       tailwind.config = {
         theme: {
