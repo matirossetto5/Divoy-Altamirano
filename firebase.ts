@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import * as firebaseAuth from "firebase/auth";
+import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 // --- INSTRUCCIONES ---
@@ -24,6 +24,6 @@ if (firebaseConfig.apiKey === "TU_API_KEY") {
 }
 
 const app = initializeApp(firebaseConfig);
-export const auth = firebaseAuth.getAuth(app);
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 export default app;
