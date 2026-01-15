@@ -14,8 +14,6 @@ import {
   writeBatch, getDocs, getDoc, setDoc 
 } from 'firebase/firestore';
 
-const { onAuthStateChanged, signOut, updateProfile } = firebaseAuth;
-
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<'dashboard' | 'clients' | 'payments' | 'profile'>('dashboard');
@@ -31,7 +29,7 @@ const App: React.FC = () => {
 
   // 1. Manejo de Sesión y Carga de Perfil Completo
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = firebaseAuth.onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         // Datos básicos desde Auth
         let userData: User = {
@@ -128,7 +126,7 @@ const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
+    await firebaseAuth.signOut(auth);
   };
 
   // --- LOGICA DE ACTUALIZACIÓN DE PERFIL ---
@@ -136,7 +134,7 @@ const App: React.FC = () => {
     if (!auth.currentUser) return;
     try {
       // 1. Actualizar Auth Profile (Nombre)
-      await updateProfile(auth.currentUser, {
+      await firebaseAuth.updateProfile(auth.currentUser, {
         displayName: updatedUser.name
       });
 
