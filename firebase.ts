@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
-// FIX: Use namespace import for firebase/auth to avoid 'no exported member' errors
-import * as firebaseAuth from "firebase/auth";
+// FIX: Use named import for getAuth
+import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 // --- CONFIGURACIÓN ---
@@ -37,7 +37,7 @@ if (!firebaseConfig.apiKey) {
 }
 
 const app = initializeApp(firebaseConfig);
-// FIX: Use getAuth from namespace import
-export const auth = firebaseAuth.getAuth(app);
+// FIX: Use named export getAuth
+export const auth = getAuth(app);
 export const db = getFirestore(app);
 export default app;

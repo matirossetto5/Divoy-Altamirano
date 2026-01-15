@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Client, Payment, Currency, Case } from '../types';
+import { Client, Payment, Currency, Case, Location } from '../types';
 
 interface ClientsProps {
   clients: Client[];
@@ -29,7 +29,7 @@ export const Clients: React.FC<ClientsProps> = ({
   const [showCaseForm, setShowCaseForm] = useState(false);
   const [editingCaseId, setEditingCaseId] = useState<string | null>(null);
   const [caseForm, setCaseForm] = useState({
-    title: '', description: '', totalFees: '', currency: 'ARS' as Currency, status: 'ACTIVO' as 'ACTIVO' | 'CERRADO'
+    title: '', description: '', totalFees: '', currency: 'ARS' as Currency, status: 'ACTIVO' as 'ACTIVO' | 'CERRADO', location: 'PICO' as Location
   });
 
   const handleCreateOrUpdateClient = (e: React.FormEvent) => {
@@ -97,6 +97,7 @@ export const Clients: React.FC<ClientsProps> = ({
       totalFees: parseFloat(caseForm.totalFees) || 0,
       currency: caseForm.currency,
       status: caseForm.status,
+      location: caseForm.location,
       createdAt: new Date().toISOString()
     };
     editingCaseId ? onUpdateCase(caseData) : onAddCase(caseData);
@@ -104,7 +105,7 @@ export const Clients: React.FC<ClientsProps> = ({
   };
 
   const resetCaseForm = () => {
-    setCaseForm({ title: '', description: '', totalFees: '', currency: 'ARS', status: 'ACTIVO' });
+    setCaseForm({ title: '', description: '', totalFees: '', currency: 'ARS', status: 'ACTIVO', location: 'PICO' });
     setEditingCaseId(null);
     setShowCaseForm(false);
   };
@@ -300,6 +301,22 @@ export const Clients: React.FC<ClientsProps> = ({
                       <h4 className="font-bold text-emerald-800 text-sm">{editingCaseId ? 'Editar Causa' : 'Nueva Causa'}</h4>
                       <button type="button" onClick={resetCaseForm} className="text-xs text-slate-400 hover:text-slate-600 p-2">Cerrar</button>
                    </div>
+                   
+                   {/* Location Select for Case */}
+                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-2">Sede del Expediente</label>
+                      <div className="flex gap-4">
+                         <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="location" value="PICO" checked={caseForm.location === 'PICO'} onChange={() => setCaseForm({...caseForm, location: 'PICO'})} className="text-emerald-600 focus:ring-emerald-500" />
+                            <span className="text-sm font-medium text-slate-700">Gral. Pico</span>
+                         </label>
+                         <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="radio" name="location" value="BA" checked={caseForm.location === 'BA'} onChange={() => setCaseForm({...caseForm, location: 'BA'})} className="text-purple-600 focus:ring-purple-500" />
+                            <span className="text-sm font-medium text-slate-700">Buenos Aires</span>
+                         </label>
+                      </div>
+                   </div>
+
                    <input required placeholder="Título / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
                    <textarea placeholder="Descripción adicional..." className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" rows={2} value={caseForm.description} onChange={e => setCaseForm({...caseForm, description: e.target.value})} />
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -342,10 +359,17 @@ export const Clients: React.FC<ClientsProps> = ({
                    return (
                      <div key={c.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative group hover:shadow-md transition-shadow">
                         <div className="flex justify-between items-start mb-2">
-                           <h4 className="font-bold text-slate-800 pr-2 line-clamp-1 flex-1" title={c.title}>{c.title}</h4>
-                           <div className="flex gap-1 shrink-0">
-                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded" title="Editar">✏️</button>
-                             <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 bg-red-50 rounded" title="Borrar">🗑️</button>
+                           <div>
+                              <div className="flex items-center gap-2">
+                                <h4 className="font-bold text-slate-800 line-clamp-1" title={c.title}>{c.title}</h4>
+                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${c.location === 'BA' ? 'bg-purple-50 text-purple-700 border-purple-100' : 'bg-indigo-50 text-indigo-700 border-indigo-100'}`}>
+                                    {c.location === 'BA' ? 'BA' : 'PICO'}
+                                </span>
+                              </div>
+                           </div>
+                           <div className="flex gap-1 shrink-0 ml-2">
+                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any, location: c.location || 'PICO' }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded hover:bg-blue-100 transition-colors" title="Editar">✏️</button>
+                             <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 bg-red-50 rounded hover:bg-red-100 transition-colors" title="Borrar">🗑️</button>
                            </div>
                         </div>
                         <p className="text-xs text-slate-400 mb-4 line-clamp-2 min-h-[2.5em]">{c.description || 'Sin descripción'}</p>

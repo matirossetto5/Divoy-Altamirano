@@ -11,6 +11,7 @@ export interface Case {
   totalFees?: number; // Honorarios pactados para ESTA causa
   currency: Currency;
   status: 'ACTIVO' | 'CERRADO' | 'ARCHIVADO';
+  location?: Location; // Sede a la que pertenece la causa
   createdAt: string;
 }
 

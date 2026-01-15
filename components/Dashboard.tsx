@@ -81,11 +81,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
 
   // Cálculos de Restante por Cobrar Global (Deuda de clientes)
   // IMPORTANTE: Esto NO se filtra por fecha, es la deuda histórica global.
-  // Solo aplicamos la lógica de conversión de monedas.
+  // AHORA: Se filtra por SEDE si está seleccionada.
   const totals = (state.cases || []).reduce((acc, c) => {
+    // 1. Determinar Sede del Expediente
+    let caseLocation = c.location;
+    
+    // Si la causa no tiene sede (datos legacy), intentamos inferirla de sus pagos
+    if (!caseLocation) {
+        const relatedPayment = state.payments.find(p => p.caseId === c.id);
+        caseLocation = relatedPayment ? relatedPayment.location : 'PICO'; // Default seguro
+    }
+
+    // 2. Aplicar Filtro de Sede
+    if (locationFilter !== 'ALL' && caseLocation !== locationFilter) {
+        return acc;
+    }
+
     const pactado = c.totalFees || 0;
     
     // Pagos realizados a ESTA causa con conversión (Histórico total, sin filtro de fecha)
+    // Usamos state.payments completo porque el saldo se calcula restando TODOS los pagos hechos a la causa,
+    // independientemente de si el pago se hizo en la sede correcta (aunque debería coincidir).
     const casePaid = state.payments
       .filter(p => p.caseId === c.id && p.status === 'PAGADO') 
       .reduce((sum, p) => {
@@ -303,16 +319,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       {/* SECCIÓN DE RESTANTE POR COBRAR */}
       <div>
         <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1 flex flex-wrap items-center gap-2 mb-2">
-            Por Percibir (Deuda Histórica Global)
+            Por Percibir (Deuda Histórica {locationFilter === 'ALL' ? 'Global' : locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'})
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-amber-500">
-            <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (ARS)</p>
+            <p className="text-slate-500 text-sm font-medium mb-1">Restante (ARS)</p>
             <p className="text-2xl md:text-3xl font-bold text-amber-600 truncate">${totals.restanteArs.toLocaleString('es-AR')}</p>
             <div className="mt-2 text-xs text-amber-500 font-medium">Suma de saldos pendientes</div>
             </div>
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-slate-400">
-            <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (USD)</p>
+            <p className="text-slate-500 text-sm font-medium mb-1">Restante (USD)</p>
             <p className="text-2xl md:text-3xl font-bold text-slate-700 truncate">U$D {totals.restanteUsd.toLocaleString('en-US')}</p>
             <div className="mt-2 text-xs text-slate-500 font-medium">Suma de saldos pendientes</div>
             </div>

@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
 import { User } from '../types';
 import { auth } from '../firebase';
-// FIX: Use namespace import for firebase/auth to avoid 'no exported member' errors
-import * as firebaseAuth from 'firebase/auth';
+// FIX: Use named imports from firebase/auth
+import { 
+  sendPasswordResetEmail, 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, 
+  updateProfile 
+} from 'firebase/auth';
 
 interface AuthProps {
   onLogin: (user: User) => void;
@@ -31,23 +36,23 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
     try {
       if (authMode === 'reset') {
         if (!email) throw new Error("Ingresa tu email.");
-        // FIX: Use sendPasswordResetEmail from namespace import
-        await firebaseAuth.sendPasswordResetEmail(auth, email);
+        // FIX: Use named function sendPasswordResetEmail
+        await sendPasswordResetEmail(auth, email);
         setSuccess('Se ha enviado un correo para restablecer tu contraseña.');
       } else if (authMode === 'login') {
         if (!email || !password) throw new Error("Credenciales incompletas.");
-        // FIX: Use signInWithEmailAndPassword from namespace import
-        await firebaseAuth.signInWithEmailAndPassword(auth, email, password);
+        // FIX: Use named function signInWithEmailAndPassword
+        await signInWithEmailAndPassword(auth, email, password);
         // onLogin se maneja automáticamente en App.tsx vía onAuthStateChanged
       } else {
         // REGISTRO
         if (password !== confirmPassword) throw new Error("Las contraseñas no coinciden");
         if (authCode.trim() !== 'Penalistas2026') throw new Error("Código de estudio inválido");
         
-        // FIX: Use createUserWithEmailAndPassword from namespace import
-        const userCredential = await firebaseAuth.createUserWithEmailAndPassword(auth, email, password);
-        // FIX: Use updateProfile from namespace import
-        await firebaseAuth.updateProfile(userCredential.user, {
+        // FIX: Use named function createUserWithEmailAndPassword
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        // FIX: Use named function updateProfile
+        await updateProfile(userCredential.user, {
             displayName: name || 'Abogado'
         });
       }
