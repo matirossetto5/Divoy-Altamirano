@@ -7,8 +7,8 @@ import { Profile } from './components/Profile';
 import { Auth } from './components/Auth';
 import { Client, Payment, User, AppState, ActivityLog, Case } from './types';
 import { auth, db } from './firebase';
-// FIX: Use named imports for Firebase Auth functions
-import { onAuthStateChanged, signOut, updateProfile } from 'firebase/auth';
+// FIX: Use namespace import for firebase/auth to avoid 'no exported member' errors
+import * as firebaseAuth from 'firebase/auth';
 import { 
   collection, query, where, onSnapshot, 
   addDoc, updateDoc, deleteDoc, doc, 
@@ -32,8 +32,8 @@ const App: React.FC = () => {
   // 1. Manejo de Sesión y Carga de Perfil Completo
   useEffect(() => {
     console.log("App mounted, checking auth...");
-    // FIX: Use onAuthStateChanged directly
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    // FIX: Use onAuthStateChanged from namespace import
+    const unsubscribe = firebaseAuth.onAuthStateChanged(auth, async (firebaseUser) => {
       console.log("Auth state changed:", firebaseUser?.uid);
       if (firebaseUser) {
         // Datos básicos desde Auth
@@ -132,8 +132,8 @@ const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    // FIX: Use signOut directly
-    await signOut(auth);
+    // FIX: Use signOut from namespace import
+    await firebaseAuth.signOut(auth);
   };
 
   // --- LOGICA DE ACTUALIZACIÓN DE PERFIL ---
@@ -141,8 +141,8 @@ const App: React.FC = () => {
     if (!auth.currentUser) return;
     try {
       // 1. Actualizar Auth Profile (Nombre)
-      // FIX: Use updateProfile directly
-      await updateProfile(auth.currentUser, {
+      // FIX: Use updateProfile from namespace import
+      await firebaseAuth.updateProfile(auth.currentUser, {
         displayName: updatedUser.name
       });
 
