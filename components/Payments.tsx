@@ -66,7 +66,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       // @ts-ignore
       const apiKey = process.env.API_KEY;
       if (!apiKey) {
-        throw new Error("Clave de API no configurada (API_KEY)");
+        throw new Error("Clave de API no encontrada. Asegúrese de configurar VITE_API_KEY en su archivo .env");
       }
 
       const ai = new GoogleGenAI({ apiKey: apiKey });
