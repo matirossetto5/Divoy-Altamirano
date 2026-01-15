@@ -7,7 +7,7 @@ import { Profile } from './components/Profile';
 import { Auth } from './components/Auth';
 import { Client, Payment, User, AppState, ActivityLog, Case } from './types';
 import { auth, db } from './firebase';
-import { onAuthStateChanged, signOut, updateProfile } from 'firebase/auth';
+import * as firebaseAuth from 'firebase/auth';
 import { 
   collection, query, where, onSnapshot, 
   addDoc, updateDoc, deleteDoc, doc, 
@@ -29,7 +29,9 @@ const App: React.FC = () => {
 
   // 1. Manejo de Sesión y Carga de Perfil Completo
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    console.log("App mounted, checking auth...");
+    const unsubscribe = firebaseAuth.onAuthStateChanged(auth, async (firebaseUser) => {
+      console.log("Auth state changed:", firebaseUser?.uid);
       if (firebaseUser) {
         // Datos básicos desde Auth
         let userData: User = {
@@ -126,7 +128,7 @@ const App: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    await signOut(auth);
+    await firebaseAuth.signOut(auth);
   };
 
   // --- LOGICA DE ACTUALIZACIÓN DE PERFIL ---
@@ -134,7 +136,7 @@ const App: React.FC = () => {
     if (!auth.currentUser) return;
     try {
       // 1. Actualizar Auth Profile (Nombre)
-      await updateProfile(auth.currentUser, {
+      await firebaseAuth.updateProfile(auth.currentUser, {
         displayName: updatedUser.name
       });
 
