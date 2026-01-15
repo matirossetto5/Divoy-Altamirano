@@ -31,17 +31,46 @@ const CustomTooltip = ({ active, payload, label, currency }: CustomTooltipProps)
 export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
   const [chartCurrency, setChartCurrency] = useState<'ARS' | 'USD'>('ARS');
   const [locationFilter, setLocationFilter] = useState<'ALL' | Location>('ALL');
+  
+  // Estados para filtro de fechas
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedYear, setSelectedYear] = useState('');
 
-  // Filtrar pagos según la sede seleccionada
+  // Generar lista de años (Año actual y 4 anteriores)
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({length: 5}, (_, i) => currentYear - i);
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    setSelectedYear(val);
+    if (val) {
+      setStartDate(`${val}-01-01`);
+      setEndDate(`${val}-12-31`);
+    } else {
+      setStartDate('');
+      setEndDate('');
+    }
+  };
+
+  // Filtrar pagos según la sede seleccionada Y el rango de fechas
   const filteredPayments = useMemo(() => {
     return state.payments.filter(p => {
-       if (locationFilter === 'ALL') return true;
-       const loc = p.location || 'PICO'; 
-       return loc === locationFilter;
-    });
-  }, [state.payments, locationFilter]);
+       // 1. Filtro por Sede
+       const locMatches = locationFilter === 'ALL' || (p.location || 'PICO') === locationFilter;
+       if (!locMatches) return false;
 
-  // Cálculos de Cobros Realizados
+       // 2. Filtro por Fecha (Desde)
+       if (startDate && p.date < startDate) return false;
+
+       // 3. Filtro por Fecha (Hasta)
+       if (endDate && p.date > endDate) return false;
+
+       return true;
+    });
+  }, [state.payments, locationFilter, startDate, endDate]);
+
+  // Cálculos de Cobros Realizados (Afectados por fecha y sede)
   const totalPaidArs = filteredPayments
     .filter(p => p.currency === 'ARS' && p.status === 'PAGADO')
     .reduce((acc, p) => acc + p.amount, 0);
@@ -50,14 +79,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
     .filter(p => p.currency === 'USD' && p.status === 'PAGADO')
     .reduce((acc, p) => acc + p.amount, 0);
 
-  // Cálculos de Restante por Cobrar Global
+  // Cálculos de Restante por Cobrar Global (Deuda de clientes)
+  // IMPORTANTE: Esto NO se filtra por fecha, es la deuda histórica global.
+  // Solo aplicamos la lógica de conversión de monedas.
   const totals = (state.cases || []).reduce((acc, c) => {
     const pactado = c.totalFees || 0;
     
-    // Pagos realizados a ESTA causa
+    // Pagos realizados a ESTA causa con conversión (Histórico total, sin filtro de fecha)
     const casePaid = state.payments
-      .filter(p => p.caseId === c.id && p.status === 'PAGADO' && p.currency === c.currency) 
-      .reduce((sum, p) => sum + p.amount, 0);
+      .filter(p => p.caseId === c.id && p.status === 'PAGADO') 
+      .reduce((sum, p) => {
+        // Misma moneda: suma directa
+        if (p.currency === c.currency) {
+          return sum + p.amount;
+        }
+        // Causa en USD, Pago en ARS: Convertir ARS a USD (dividir por cotización)
+        if (c.currency === 'USD' && p.currency === 'ARS') {
+          const rate = p.exchangeRate && p.exchangeRate > 0 ? p.exchangeRate : 1;
+          return sum + (p.amount / rate);
+        }
+        // Causa en ARS, Pago en USD: Convertir USD a ARS (multiplicar por cotización)
+        if (c.currency === 'ARS' && p.currency === 'USD') {
+          const rate = p.exchangeRate && p.exchangeRate > 0 ? p.exchangeRate : 1;
+          return sum + (p.amount * rate);
+        }
+        return sum;
+      }, 0);
     
     const restante = Math.max(0, pactado - casePaid);
 
@@ -74,7 +121,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
     return c ? `${c.lastName}, ${c.firstName}` : '';
   };
 
-  // --- LÓGICA PARA EL GRÁFICO ---
+  // --- LÓGICA PARA EL GRÁFICO (Últimos 6 meses fijos para ver tendencia) ---
   const chartData = useMemo(() => {
     const data = [];
     for (let i = 5; i >= 0; i--) {
@@ -87,6 +134,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       data.push({ key, name: `${label} ${year}`, amount: 0 });
     }
 
+    // Para el gráfico usamos filteredPayments para respetar la SEDE y FECHAS seleccionadas por el usuario
+    // Si el usuario selecciona un rango, el gráfico mostrará data dentro de ese rango que coincida con los meses.
     filteredPayments.forEach(p => {
       if (p.status !== 'PAGADO' || p.currency !== chartCurrency) return;
       const pDateKey = p.date.substring(0, 7); 
@@ -101,50 +150,97 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
 
   return (
     <div className="space-y-6">
-      {/* Selector de Sede - Scrollable on mobile */}
-      <div className="flex justify-start mb-2 overflow-x-auto no-scrollbar pb-2 md:pb-0">
-         <div className="bg-white p-1 rounded-xl border border-slate-200 shadow-sm inline-flex shrink-0">
-            <button 
-                onClick={() => setLocationFilter('ALL')}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'ALL' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}
+      {/* Filtros Superiores: Sede y Fechas */}
+      <div className="flex flex-col xl:flex-row gap-4 justify-between items-start xl:items-center bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+          
+          {/* Selector de Sede */}
+          <div className="flex overflow-x-auto no-scrollbar pb-2 md:pb-0 w-full xl:w-auto">
+             <div className="bg-slate-100 p-1 rounded-xl inline-flex shrink-0">
+                <button 
+                    onClick={() => setLocationFilter('ALL')}
+                    className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'ALL' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                    Todas las Sedes
+                </button>
+                <button 
+                    onClick={() => setLocationFilter('PICO')}
+                    className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'PICO' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                    Gral. Pico
+                </button>
+                <button 
+                    onClick={() => setLocationFilter('BA')}
+                    className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'BA' ? 'bg-white text-purple-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                >
+                    Bs. As.
+                </button>
+             </div>
+          </div>
+
+          {/* Selector de Fechas */}
+          <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
+            {/* Selector de Año Rápido */}
+            <select 
+              value={selectedYear}
+              onChange={handleYearChange}
+              className="bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-500 outline-none focus:ring-2 focus:ring-slate-200 cursor-pointer"
             >
-                Todo el Estudio
-            </button>
-            <div className="w-px bg-slate-200 my-1 mx-1"></div>
-            <button 
-                onClick={() => setLocationFilter('PICO')}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'PICO' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:bg-indigo-50'}`}
-            >
-                Gral. Pico
-            </button>
-            <button 
-                onClick={() => setLocationFilter('BA')}
-                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${locationFilter === 'BA' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-500 hover:bg-purple-50'}`}
-            >
-                Buenos Aires
-            </button>
-         </div>
+              <option value="">Año...</option>
+              {years.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 grow sm:grow-0">
+                <span className="text-xs font-bold text-slate-400 uppercase">Desde</span>
+                <input 
+                    type="date" 
+                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                    value={startDate}
+                    onChange={(e) => { setStartDate(e.target.value); setSelectedYear(''); }}
+                />
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 grow sm:grow-0">
+                <span className="text-xs font-bold text-slate-400 uppercase">Hasta</span>
+                <input 
+                    type="date" 
+                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                    value={endDate}
+                    onChange={(e) => { setEndDate(e.target.value); setSelectedYear(''); }}
+                />
+            </div>
+            {(startDate || endDate) && (
+                <button 
+                    onClick={() => { setStartDate(''); setEndDate(''); setSelectedYear(''); }}
+                    className="text-xs font-bold text-red-500 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors"
+                >
+                    Limpiar
+                </button>
+            )}
+          </div>
       </div>
 
       {/* SECCIÓN DE TOTALES COBRADOS */}
-      <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1">
-        Ingresos en Caja {locationFilter === 'ALL' ? 'Total' : locationFilter === 'PICO' ? '(Gral. Pico)' : '(Buenos Aires)'}
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-        <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-emerald-500">
-          <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (ARS)</p>
-          <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">${totalPaidArs.toLocaleString('es-AR')}</p>
-          <div className="mt-2 text-xs text-emerald-600 font-bold uppercase tracking-tighter">
-             {locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}
+      <div>
+          <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1 mb-2">
+            Ingresos Percibidos {startDate || endDate ? '(Filtrado por fecha)' : '(Histórico Total)'}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-emerald-500">
+              <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (ARS)</p>
+              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">${totalPaidArs.toLocaleString('es-AR')}</p>
+              <div className="mt-2 text-xs text-emerald-600 font-bold uppercase tracking-tighter flex justify-between">
+                 <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
+                 {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
+              </div>
+            </div>
+            <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-blue-500">
+              <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (USD)</p>
+              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">U$D {totalPaidUsd.toLocaleString('en-US')}</p>
+              <div className="mt-2 text-xs text-blue-600 font-bold uppercase tracking-tighter flex justify-between">
+                 <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
+                 {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-blue-500">
-          <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (USD)</p>
-          <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">U$D {totalPaidUsd.toLocaleString('en-US')}</p>
-          <div className="mt-2 text-xs text-blue-600 font-bold uppercase tracking-tighter">
-             {locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}
-          </div>
-        </div>
       </div>
 
       {/* SECCIÓN DE GRÁFICO DE EVOLUCIÓN */}
@@ -205,26 +301,28 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       </div>
 
       {/* SECCIÓN DE RESTANTE POR COBRAR */}
-      <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1 flex flex-wrap items-center gap-2">
-        Por Percibir (Deuda Global)
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-        <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-amber-500">
-          <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (ARS)</p>
-          <p className="text-2xl md:text-3xl font-bold text-amber-600 truncate">${totals.restanteArs.toLocaleString('es-AR')}</p>
-          <div className="mt-2 text-xs text-amber-500 font-medium">Suma de saldos</div>
-        </div>
-        <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-slate-400">
-          <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (USD)</p>
-          <p className="text-2xl md:text-3xl font-bold text-slate-700 truncate">U$D {totals.restanteUsd.toLocaleString('en-US')}</p>
-          <div className="mt-2 text-xs text-slate-500 font-medium">Suma de saldos</div>
+      <div>
+        <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1 flex flex-wrap items-center gap-2 mb-2">
+            Por Percibir (Deuda Histórica Global)
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+            <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-amber-500">
+            <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (ARS)</p>
+            <p className="text-2xl md:text-3xl font-bold text-amber-600 truncate">${totals.restanteArs.toLocaleString('es-AR')}</p>
+            <div className="mt-2 text-xs text-amber-500 font-medium">Suma de saldos pendientes</div>
+            </div>
+            <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-slate-400">
+            <p className="text-slate-500 text-sm font-medium mb-1">Restante Global (USD)</p>
+            <p className="text-2xl md:text-3xl font-bold text-slate-700 truncate">U$D {totals.restanteUsd.toLocaleString('en-US')}</p>
+            <div className="mt-2 text-xs text-slate-500 font-medium">Suma de saldos pendientes</div>
+            </div>
         </div>
       </div>
 
       {/* Movimientos Recientes */}
       <div className="bg-white p-4 md:p-6 rounded-2xl border border-slate-100 shadow-sm">
         <h3 className="text-lg font-bold text-slate-800 mb-6 flex flex-wrap items-center gap-2">
-          <span>🕒</span> Últimos Movimientos
+          <span>🕒</span> Movimientos {startDate || endDate ? '(Filtrados)' : 'Recientes'}
           {locationFilter !== 'ALL' && (
               <span className="text-xs font-normal text-slate-400 ml-2">
                   (Sede {locationFilter === 'PICO' ? 'Pico' : 'Bs. As.'})
@@ -246,6 +344,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
                       <p className="text-[9px] font-bold text-slate-400 uppercase">
                         {payment.location === 'BA' ? 'BsAs' : 'Pico'}
                       </p>
+                      <span className="text-[10px] text-slate-300">•</span>
+                      <p className="text-[9px] text-slate-400">{payment.date}</p>
                   </div>
                 </div>
               </div>
@@ -259,7 +359,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
           ))}
           {filteredPayments.length === 0 && (
             <div className="col-span-full py-12 text-center text-slate-400 italic">
-              No hay movimientos registrados.
+              No hay movimientos que coincidan con los filtros.
             </div>
           )}
         </div>

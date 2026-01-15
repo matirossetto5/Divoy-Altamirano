@@ -319,7 +319,24 @@ export const Clients: React.FC<ClientsProps> = ({
                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  {cases.filter(c => c.clientId === selectedClient.id).map(c => {
                    const paymentsList = payments.filter(p => p.caseId === c.id && p.status === 'PAGADO');
-                   const totalPaid = paymentsList.reduce((sum, p) => sum + p.amount, 0);
+                   
+                   // Lógica de conversión para mostrar total cobrado correctamente
+                   const totalPaid = paymentsList.reduce((sum, p) => {
+                     if (p.currency === c.currency) return sum + p.amount;
+                     
+                     // Convertir ARS a USD
+                     if (c.currency === 'USD' && p.currency === 'ARS') {
+                        const rate = p.exchangeRate && p.exchangeRate > 0 ? p.exchangeRate : 1;
+                        return sum + (p.amount / rate);
+                     }
+                     // Convertir USD a ARS
+                     if (c.currency === 'ARS' && p.currency === 'USD') {
+                        const rate = p.exchangeRate && p.exchangeRate > 0 ? p.exchangeRate : 1;
+                        return sum + (p.amount * rate);
+                     }
+                     return sum;
+                   }, 0);
+
                    const pending = Math.max(0, (c.totalFees || 0) - totalPaid);
 
                    return (
@@ -339,11 +356,11 @@ export const Clients: React.FC<ClientsProps> = ({
                           </div>
                           <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-emerald-500">Cobrado</p>
-                            <p className="text-sm font-bold text-emerald-600">{c.currency} {totalPaid.toLocaleString()}</p>
+                            <p className="text-sm font-bold text-emerald-600">{c.currency} {totalPaid.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
                           </div>
                           <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-amber-500">Saldo</p>
-                            <p className="text-sm font-bold text-amber-600">{c.currency} {pending.toLocaleString()}</p>
+                            <p className="text-sm font-bold text-amber-600">{c.currency} {pending.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
                           </div>
                         </div>
                      </div>

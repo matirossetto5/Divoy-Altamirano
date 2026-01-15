@@ -18,6 +18,27 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const [editingId, setEditingId] = useState<string | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
   
+  // Estados para filtro de fechas
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [selectedYear, setSelectedYear] = useState('');
+
+  // Generar lista de años (Año actual y 4 anteriores)
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({length: 5}, (_, i) => currentYear - i);
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    setSelectedYear(val);
+    if (val) {
+      setStartDate(`${val}-01-01`);
+      setEndDate(`${val}-12-31`);
+    } else {
+      setStartDate('');
+      setEndDate('');
+    }
+  };
+  
   const [formData, setFormData] = useState({
     clientId: '',
     caseId: '',
@@ -31,6 +52,13 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   });
 
   const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
+
+  // Filtrado de pagos
+  const filteredPayments = payments.filter(p => {
+    if (startDate && p.date < startDate) return false;
+    if (endDate && p.date > endDate) return false;
+    return true;
+  });
 
   const fetchBnaRate = async () => {
     setIsFetchingRate(true);
@@ -103,12 +131,44 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   return (
     <div className="space-y-6">
-      {/* Mobile Responsive Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-xl font-bold text-estudio-dark">Historial de Cobros</h2>
-        <button onClick={() => setShowModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-3 sm:py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
-          <span>+</span> Registrar
-        </button>
+      {/* Mobile Responsive Header with Date Filters */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+        <h2 className="text-xl font-bold text-estudio-dark shrink-0">Historial de Cobros</h2>
+        
+        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto items-center">
+            {/* Selector de Año Rápido */}
+            <select 
+              value={selectedYear}
+              onChange={handleYearChange}
+              className="bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-500 outline-none w-full sm:w-auto focus:ring-2 focus:ring-slate-200 cursor-pointer"
+            >
+              <option value="">Año...</option>
+              {years.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full sm:w-auto">
+                <span className="text-xs font-bold text-slate-400 uppercase">Desde</span>
+                <input 
+                    type="date" 
+                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                    value={startDate}
+                    onChange={(e) => { setStartDate(e.target.value); setSelectedYear(''); }}
+                />
+            </div>
+            <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full sm:w-auto">
+                <span className="text-xs font-bold text-slate-400 uppercase">Hasta</span>
+                <input 
+                    type="date" 
+                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                    value={endDate}
+                    onChange={(e) => { setEndDate(e.target.value); setSelectedYear(''); }}
+                />
+            </div>
+            
+            <button onClick={() => setShowModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 shrink-0">
+              <span>+</span> Registrar
+            </button>
+        </div>
       </div>
 
       {/* Desktop Table View */}
@@ -127,7 +187,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {payments.map(payment => (
+              {filteredPayments.map(payment => (
                 <tr key={payment.id} className="hover:bg-slate-50/50 transition-colors">
                   <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
                   <td className="px-6 py-4">
@@ -172,6 +232,11 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                   </td>
                 </tr>
               ))}
+              {filteredPayments.length === 0 && (
+                <tr>
+                    <td colSpan={7} className="text-center py-8 text-slate-400 italic">No se encontraron pagos en el período seleccionado.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -179,7 +244,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
       {/* Mobile Card View */}
       <div className="md:hidden space-y-4">
-        {payments.map(payment => (
+        {filteredPayments.map(payment => (
           <div key={payment.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-start mb-2">
               <span className="text-xs font-bold text-slate-400">{payment.date}</span>
@@ -217,8 +282,8 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
             </div>
           </div>
         ))}
-        {payments.length === 0 && (
-          <div className="text-center py-8 text-slate-400">No hay cobros registrados.</div>
+        {filteredPayments.length === 0 && (
+          <div className="text-center py-8 text-slate-400">No hay cobros registrados en este período.</div>
         )}
       </div>
 
