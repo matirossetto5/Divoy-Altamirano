@@ -29,6 +29,16 @@ const App: React.FC = () => {
     activityLogs: []
   });
 
+  // Helper para limpiar undefined (Firestore no acepta undefined)
+  const cleanData = (data: any) => {
+    return Object.entries(data).reduce((acc, [key, value]) => {
+      if (value !== undefined) {
+        acc[key] = value;
+      }
+      return acc;
+    }, {} as any);
+  };
+
   // 1. Manejo de Sesión y Carga de Perfil Completo
   useEffect(() => {
     console.log("App mounted, checking auth...");
@@ -149,12 +159,12 @@ const App: React.FC = () => {
       // 2. Guardar datos persistentes en Firestore (Rol, Avatar base64, Email)
       // Usamos setDoc con merge para crear o actualizar
       const userRef = doc(db, "users", updatedUser.id);
-      await setDoc(userRef, {
+      await setDoc(userRef, cleanData({
         name: updatedUser.name,
         role: updatedUser.role,
         avatar: updatedUser.avatar || null,
         email: updatedUser.email
-      }, { merge: true });
+      }), { merge: true });
 
       // 3. Actualizar estado local inmediatamente
       setUser(updatedUser);
@@ -173,9 +183,12 @@ const App: React.FC = () => {
     const { id, ...data } = client;
     try {
       // Se mantiene el userId para saber quién lo creó, aunque todos puedan verlo
-      await addDoc(collection(db, "clients"), { ...data, userId: user.id });
+      await addDoc(collection(db, "clients"), cleanData({ ...data, userId: user.id }));
       logActivity('CREATE', 'CLIENT', `Cliente: ${client.lastName}`);
-    } catch (e) { console.error(e); alert("Error al guardar cliente"); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al guardar cliente. Verifique su conexión."); 
+    }
   };
 
   const updateClient = async (client: Client) => {
@@ -183,9 +196,12 @@ const App: React.FC = () => {
     try {
       const clientRef = doc(db, "clients", client.id);
       const { id, ...data } = client;
-      await updateDoc(clientRef, data);
+      await updateDoc(clientRef, cleanData(data));
       logActivity('UPDATE', 'CLIENT', `Actualizó: ${client.lastName}`);
-    } catch (e) { console.error(e); alert("Error al actualizar cliente"); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al actualizar cliente."); 
+    }
   };
 
   const deleteClient = async (clientId: string) => {
@@ -206,15 +222,21 @@ const App: React.FC = () => {
 
       await batch.commit();
       logActivity('DELETE', 'CLIENT', `Eliminó cliente y datos: ${clientName}`);
-    } catch (e) { console.error(e); alert("Error al eliminar cliente y sus datos."); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al eliminar cliente y sus datos."); 
+    }
   };
 
   const addCase = async (newCase: Case) => {
     if (!user) return;
     const { id, ...data } = newCase;
     try {
-      await addDoc(collection(db, "cases"), { ...data, userId: user.id });
-    } catch (e) { console.error(e); }
+      await addDoc(collection(db, "cases"), cleanData({ ...data, userId: user.id }));
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al guardar causa.");
+    }
   };
 
   const updateCase = async (c: Case) => {
@@ -222,8 +244,11 @@ const App: React.FC = () => {
     try {
       const caseRef = doc(db, "cases", c.id);
       const { id, ...data } = c;
-      await updateDoc(caseRef, data);
-    } catch (e) { console.error(e); }
+      await updateDoc(caseRef, cleanData(data));
+    } catch (e) { 
+      console.error(e);
+      alert("Error al actualizar causa.");
+    }
   };
 
   const deleteCase = async (caseId: string) => {
@@ -235,16 +260,22 @@ const App: React.FC = () => {
       const paySnap = await getDocs(qPayments);
       paySnap.forEach(d => batch.delete(d.ref));
       await batch.commit();
-    } catch (e) { console.error(e); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al eliminar causa.");
+    }
   };
 
   const addPayment = async (p: Payment) => {
     if (!user) return;
     const { id, ...data } = p;
     try {
-      await addDoc(collection(db, "payments"), { ...data, userId: user.id });
+      await addDoc(collection(db, "payments"), cleanData({ ...data, userId: user.id }));
       logActivity('CREATE', 'PAYMENT', `Cobro: ${p.concept}`);
-    } catch (e) { console.error(e); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al guardar cobro: " + (e as Error).message);
+    }
   };
 
   const updatePayment = async (p: Payment) => {
@@ -252,8 +283,11 @@ const App: React.FC = () => {
     try {
       const payRef = doc(db, "payments", p.id);
       const { id, ...data } = p;
-      await updateDoc(payRef, data);
-    } catch (e) { console.error(e); }
+      await updateDoc(payRef, cleanData(data));
+    } catch (e) { 
+      console.error(e);
+      alert("Error al actualizar cobro.");
+    }
   };
 
   const deletePayment = async (id: string) => {
@@ -261,7 +295,10 @@ const App: React.FC = () => {
     try {
       await deleteDoc(doc(db, "payments", id));
       logActivity('DELETE', 'PAYMENT', 'Eliminó registro de cobro');
-    } catch (e) { console.error(e); }
+    } catch (e) { 
+      console.error(e); 
+      alert("Error al eliminar cobro.");
+    }
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50">Cargando sistema...</div>;
