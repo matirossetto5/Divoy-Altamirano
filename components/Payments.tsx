@@ -103,14 +103,16 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      {/* Mobile Responsive Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-xl font-bold text-estudio-dark">Historial de Cobros</h2>
-        <button onClick={() => setShowModal(true)} className="bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center gap-2">
+        <button onClick={() => setShowModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-3 sm:py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
           <span>+</span> Registrar
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      {/* Desktop Table View */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-slate-50 border-b border-slate-100">
@@ -170,21 +172,61 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                   </td>
                 </tr>
               ))}
-              {payments.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-slate-400">No hay cobros registrados.</td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Mobile Card View */}
+      <div className="md:hidden space-y-4">
+        {payments.map(payment => (
+          <div key={payment.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+            <div className="flex justify-between items-start mb-2">
+              <span className="text-xs font-bold text-slate-400">{payment.date}</span>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                  payment.location === 'BA' 
+                    ? 'bg-purple-50 text-purple-700 border-purple-100' 
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                }`}>
+                  {payment.location === 'BA' ? 'Bs. As.' : 'Gral. Pico'}
+              </span>
+            </div>
+            
+            <div className="mb-3">
+               <h3 className="font-bold text-slate-800 text-lg">{getClientName(payment.clientId)}</h3>
+               <p className="text-xs text-slate-500 uppercase tracking-wide">{getCaseTitle(payment.caseId)}</p>
+            </div>
+            
+            <div className="flex justify-between items-end border-t border-slate-100 pt-3">
+              <div>
+                <p className="text-xs text-slate-400 mb-0.5">{payment.concept}</p>
+                <div className="flex gap-2 items-center">
+                   <p className="font-bold text-xl text-slate-900">{payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}</p>
+                   <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
+                </div>
+              </div>
+              
+              <div className="flex gap-1">
+                 <button onClick={(e) => startEdit(e, payment)} className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                 </button>
+                 <button onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }} className="p-2 bg-red-50 text-red-500 rounded-lg">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                 </button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {payments.length === 0 && (
+          <div className="text-center py-8 text-slate-400">No hay cobros registrados.</div>
+        )}
+      </div>
+
       {/* Modal Registro/Edición */}
       {showModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-200">
-            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-200 max-h-[95vh] overflow-y-auto">
+            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center sticky top-0 z-10">
               <h2 className="text-xl font-bold">{editingId ? 'Editar Cobro' : 'Registrar Cobro'}</h2>
               <button onClick={closeModal} className="text-slate-400 hover:text-white text-2xl transition-colors">&times;</button>
             </div>
@@ -193,11 +235,11 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
                 <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Caja / Sede</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className={`cursor-pointer flex items-center justify-center py-2 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
+                  <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
                     <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => setFormData({...formData, location: 'PICO'})} className="hidden" />
                     📍 Gral. Pico
                   </label>
-                  <label className={`cursor-pointer flex items-center justify-center py-2 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'BA' ? 'bg-white border-purple-500 text-purple-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
+                  <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'BA' ? 'bg-white border-purple-500 text-purple-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
                     <input type="radio" name="location" value="BA" checked={formData.location === 'BA'} onChange={() => setFormData({...formData, location: 'BA'})} className="hidden" />
                     📍 Buenos Aires
                   </label>
@@ -206,7 +248,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Cliente</label>
-                <select required className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.clientId} onChange={e => setFormData({...formData, clientId: e.target.value, caseId: ''})}>
+                <select required className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.clientId} onChange={e => setFormData({...formData, clientId: e.target.value, caseId: ''})}>
                   <option value="">Seleccionar cliente...</option>
                   {clients.map(c => <option key={c.id} value={c.id}>{c.lastName}, {c.firstName}</option>)}
                 </select>
@@ -214,21 +256,21 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Causa / Expediente</label>
-                <select required className="w-full px-4 py-2 border rounded-xl bg-slate-50 focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.caseId} onChange={e => setFormData({...formData, caseId: e.target.value})} disabled={!formData.clientId}>
+                <select required className="w-full px-4 py-3 border rounded-xl bg-slate-50 focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.caseId} onChange={e => setFormData({...formData, caseId: e.target.value})} disabled={!formData.clientId}>
                   <option value="">Seleccionar causa...</option>
                   {availableCases.map(c => <option key={c.id} value={c.id}>{c.title} ({c.currency})</option>)}
                   {availableCases.length === 0 && formData.clientId && <option disabled>Sin causas activas</option>}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Monto</label>
-                  <input required type="number" step="0.01" className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
+                  <input required type="number" step="0.01" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Moneda</label>
-                  <select className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.currency} onChange={e => setFormData({...formData, currency: e.target.value as Currency})}>
+                  <select className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.currency} onChange={e => setFormData({...formData, currency: e.target.value as Currency})}>
                     <option value="ARS">ARS</option>
                     <option value="USD">USD</option>
                   </select>
@@ -242,14 +284,14 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                     {isFetchingRate ? '⌛' : '✨ Obtener'}
                   </button>
                 </div>
-                <input type="number" step="0.01" placeholder="Ej: 1100.50" className="w-full px-4 py-2 border rounded-xl bg-white font-bold focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: e.target.value})} />
+                <input type="number" step="0.01" placeholder="Ej: 1100.50" className="w-full px-4 py-3 border rounded-xl bg-white font-bold focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: e.target.value})} />
               </div>
 
-              <input required type="text" placeholder="Concepto (Ej: Adelanto)" className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.concept} onChange={e => setFormData({...formData, concept: e.target.value})} />
+              <input required type="text" placeholder="Concepto (Ej: Adelanto)" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.concept} onChange={e => setFormData({...formData, concept: e.target.value})} />
               
-              <div className="grid grid-cols-2 gap-4">
-                <input required type="date" className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
-                <select className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input required type="date" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
+                <select className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})}>
                   <option value="PAGADO">Cobrado</option>
                   <option value="PENDIENTE">Pendiente</option>
                 </select>
@@ -277,8 +319,8 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                </p>
              </div>
              <div className="flex gap-3">
-               <button onClick={() => setPaymentToDelete(null)} className="flex-1 py-2 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-colors">Cancelar</button>
-               <button onClick={handleDelete} className="flex-1 py-2 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 shadow-lg transition-colors">Eliminar</button>
+               <button onClick={() => setPaymentToDelete(null)} className="flex-1 py-3 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-colors">Cancelar</button>
+               <button onClick={handleDelete} className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 shadow-lg transition-colors">Eliminar</button>
              </div>
           </div>
         </div>

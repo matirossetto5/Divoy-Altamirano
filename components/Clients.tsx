@@ -82,19 +82,21 @@ export const Clients: React.FC<ClientsProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Search and Add Button - Stacked on Mobile */}
       <div className="flex flex-col sm:flex-row justify-between gap-4">
         <input 
           placeholder="Buscar por nombre o apellido..." 
-          className="flex-1 w-full sm:max-w-xs px-4 py-3 sm:py-2 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-estudio-primary/20 text-base"
+          className="flex-1 w-full sm:max-w-xs px-4 py-3 sm:py-2 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-estudio-primary/20 text-base shadow-sm"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <button onClick={() => setShowAddModal(true)} className="bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2">
+        <button onClick={() => setShowAddModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95">
           <span>+</span> Nuevo Cliente
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl border shadow-sm overflow-hidden">
+      {/* Desktop Table View (Hidden on Mobile) */}
+      <div className="hidden md:block bg-white rounded-2xl border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-slate-50 border-b">
@@ -130,22 +132,47 @@ export const Clients: React.FC<ClientsProps> = ({
                   </td>
                 </tr>
               ))}
-              {filteredClients.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-6 py-8 text-center text-slate-400">
-                    No se encontraron clientes.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Mobile Card View (Hidden on Desktop) */}
+      <div className="md:hidden grid grid-cols-1 gap-4">
+        {filteredClients.map(client => (
+          <div key={client.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm flex flex-col gap-3">
+             <div className="flex justify-between items-start">
+                <div>
+                   <h3 className="font-bold text-slate-900 text-lg uppercase">{client.lastName}, {client.firstName}</h3>
+                   <p className="text-sm text-slate-500">{client.phone || 'Sin teléfono'}</p>
+                   <p className="text-xs text-slate-400">{client.email}</p>
+                </div>
+                <span className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100 whitespace-nowrap">
+                  {cases.filter(c => c.clientId === client.id).length} Exp.
+                </span>
+             </div>
+             <div className="flex gap-2 border-t pt-3 mt-1">
+                <button onClick={() => setSelectedClient(client)} className="flex-1 bg-slate-100 text-slate-700 py-2 rounded-lg font-bold text-sm text-center active:bg-slate-200">
+                   Ver Ficha
+                </button>
+                <button onClick={() => setClientToDelete(client)} className="w-10 flex items-center justify-center bg-red-50 text-red-500 rounded-lg active:bg-red-100">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                </button>
+             </div>
+          </div>
+        ))}
+      </div>
+
+      {filteredClients.length === 0 && (
+         <div className="text-center py-8 text-slate-400">
+            No se encontraron clientes.
+         </div>
+      )}
+
       {/* Modal Alta Cliente */}
       {showAddModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
             <h2 className="text-xl font-bold mb-4 text-estudio-dark">Alta de Cliente</h2>
             <form onSubmit={handleCreateClient} className="space-y-4">
               <input required placeholder="Apellido" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={clientForm.lastName} onChange={e => setClientForm({...clientForm, lastName: e.target.value})} />
@@ -182,46 +209,45 @@ export const Clients: React.FC<ClientsProps> = ({
                 <li>Se eliminarán <b>{statsToDelete.cases}</b> expedientes.</li>
                 <li>Se eliminarán <b>{statsToDelete.payments}</b> registros de cobros.</li>
               </ul>
-              <p className="text-xs text-red-600 font-medium mt-2 pt-2 border-t border-red-200">Esta acción es irreversible.</p>
             </div>
 
             <div className="flex gap-3 justify-end">
               <button onClick={() => setClientToDelete(null)} className="px-4 py-2 font-bold text-slate-500 hover:text-slate-800 transition-colors">Cancelar</button>
-              <button onClick={handleDeleteClient} className="px-6 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors shadow-lg">Sí, Eliminar Todo</button>
+              <button onClick={handleDeleteClient} className="px-6 py-2 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors shadow-lg">Eliminar</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Ficha/Expedientes */}
+      {/* Modal Ficha/Expedientes Full Screen on Mobile */}
       {selectedClient && (
-        <div className="fixed inset-0 bg-slate-900/60 z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-4xl h-[90vh] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom-4 duration-300">
-            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center shrink-0">
+        <div className="fixed inset-0 bg-slate-900/60 z-[100] flex items-center justify-center p-0 md:p-4">
+          <div className="bg-white w-full h-full md:rounded-3xl md:h-[90vh] md:max-w-4xl overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom-4 duration-300">
+            <div className="p-4 md:p-6 bg-estudio-dark text-white flex justify-between items-center shrink-0">
               <div>
-                <h2 className="text-xl font-bold">{selectedClient.lastName}, {selectedClient.firstName}</h2>
+                <h2 className="text-lg md:text-xl font-bold">{selectedClient.lastName}, {selectedClient.firstName}</h2>
                 <p className="text-xs text-slate-400">Expedientes y Honorarios</p>
               </div>
-              <button onClick={() => setSelectedClient(null)} className="text-2xl text-slate-400 hover:text-white transition-colors">&times;</button>
+              <button onClick={() => setSelectedClient(null)} className="text-2xl text-slate-400 hover:text-white transition-colors p-2">&times;</button>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 custom-scrollbar pb-20 md:pb-6">
                <div className="flex justify-between items-center mb-6">
                  <h3 className="font-bold text-slate-700 flex items-center gap-2">
-                    <span>📁</span> Causas Judiciales / Administrativas
+                    <span>📁</span> Causas
                  </h3>
-                 <button onClick={() => setShowCaseForm(true)} className="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 transition-colors flex items-center gap-2">
-                    <span>+</span> Nueva Causa
+                 <button onClick={() => setShowCaseForm(true)} className="bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 transition-colors flex items-center gap-1 active:scale-95">
+                    <span>+</span> Nueva
                  </button>
                </div>
 
                {showCaseForm && (
-                 <form onSubmit={handleSaveCase} className="bg-white p-6 rounded-2xl border-2 border-emerald-100 mb-6 space-y-4 shadow-sm animate-in fade-in duration-300">
+                 <form onSubmit={handleSaveCase} className="bg-white p-4 md:p-6 rounded-2xl border-2 border-emerald-100 mb-6 space-y-4 shadow-sm animate-in fade-in duration-300">
                    <div className="flex justify-between items-center mb-2">
                       <h4 className="font-bold text-emerald-800 text-sm">{editingCaseId ? 'Editar Causa' : 'Nueva Causa'}</h4>
-                      <button type="button" onClick={resetCaseForm} className="text-xs text-slate-400 hover:text-slate-600">Cerrar</button>
+                      <button type="button" onClick={resetCaseForm} className="text-xs text-slate-400 hover:text-slate-600 p-2">Cerrar</button>
                    </div>
-                   <input required placeholder="Título del Expediente / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
+                   <input required placeholder="Título / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
                    <textarea placeholder="Descripción adicional..." className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" rows={2} value={caseForm.description} onChange={e => setCaseForm({...caseForm, description: e.target.value})} />
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <input type="number" placeholder="Honorarios Pactados" className="w-full p-3 border rounded-xl" value={caseForm.totalFees} onChange={e => setCaseForm({...caseForm, totalFees: e.target.value})} />
@@ -231,7 +257,7 @@ export const Clients: React.FC<ClientsProps> = ({
                       </select>
                    </div>
                    <div className="flex justify-end gap-2 pt-2">
-                     <button type="button" onClick={resetCaseForm} className="text-sm font-bold text-slate-400 px-4 hover:text-slate-600">Cancelar</button>
+                     <button type="button" onClick={resetCaseForm} className="text-sm font-bold text-slate-400 px-4 py-2 hover:text-slate-600">Cancelar</button>
                      <button type="submit" className="bg-emerald-600 text-white px-6 py-2 rounded-xl font-bold text-sm hover:bg-emerald-700 shadow-lg">Confirmar</button>
                    </div>
                  </form>
@@ -245,23 +271,24 @@ export const Clients: React.FC<ClientsProps> = ({
 
                    return (
                      <div key={c.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm relative group hover:shadow-md transition-shadow">
-                        <div className="absolute top-4 right-4 flex gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-                           <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 hover:bg-blue-50 rounded transition-colors" title="Editar">✏️</button>
-                           {/* Para simplificar, el borrado de causa usa confirm simple, idealmente también debería ser modal pero es menos crítico aquí */}
-                           <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors" title="Borrar">🗑️</button>
+                        <div className="flex justify-between items-start mb-2">
+                           <h4 className="font-bold text-slate-800 pr-2 line-clamp-1 flex-1" title={c.title}>{c.title}</h4>
+                           <div className="flex gap-1 shrink-0">
+                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded" title="Editar">✏️</button>
+                             <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 bg-red-50 rounded" title="Borrar">🗑️</button>
+                           </div>
                         </div>
-                        <h4 className="font-bold text-slate-800 pr-12 line-clamp-1" title={c.title}>{c.title}</h4>
                         <p className="text-xs text-slate-400 mb-4 line-clamp-2 min-h-[2.5em]">{c.description || 'Sin descripción'}</p>
                         <div className="grid grid-cols-3 gap-2 border-t pt-4">
-                          <div>
+                          <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase">Pactado</p>
                             <p className="text-sm font-bold">{c.currency} {c.totalFees?.toLocaleString()}</p>
                           </div>
-                          <div>
+                          <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-emerald-500">Cobrado</p>
                             <p className="text-sm font-bold text-emerald-600">{c.currency} {totalPaid.toLocaleString()}</p>
                           </div>
-                          <div>
+                          <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-amber-500">Saldo</p>
                             <p className="text-sm font-bold text-amber-600">{c.currency} {pending.toLocaleString()}</p>
                           </div>
