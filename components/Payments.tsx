@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Payment, Client, Currency, Case, Location } from '../types';
-import { GoogleGenAI } from "@google/genai";
 
 interface PaymentsProps {
   payments: Payment[];
@@ -62,48 +61,35 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   const fetchBnaRate = async () => {
     setIsFetchingRate(true);
+    // Configurar un timeout de 5 segundos para evitar bloqueos
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+
     try {
-      // 1. Asegurar que process.env.API_KEY tenga valor desde Vite env
-      // @ts-ignore
-      if (!process.env.API_KEY) {
-        try {
-           // @ts-ignore
-           const metaEnv = import.meta.env;
-           // @ts-ignore
-           process.env.API_KEY = metaEnv?.VITE_API_KEY || metaEnv?.VITE_GOOGLE_GENAI_API_KEY || metaEnv?.GOOGLE_API_KEY;
-        } catch (e) {
-           console.warn("No se pudo acceder a import.meta.env");
-        }
-      }
-
-      // @ts-ignore
-      const apiKey = process.env.API_KEY;
-      if (!apiKey) {
-        throw new Error("Clave de API no encontrada. Asegúrate de tener VITE_API_KEY en tu archivo .env y reiniciar el servidor.");
-      }
-
-      const ai = new GoogleGenAI({ apiKey: apiKey });
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: "Dime la cotización de VENTA del dólar oficial del Banco Nación Argentina (BNA) de hoy. Responde SOLO con el número (ej: 1050.00).",
-        config: { tools: [{ googleSearch: {} }] },
+      // Usamos DolarApi.com que es pública, gratuita y específica para Argentina
+      const response = await fetch("https://dolarapi.com/v1/dolares/oficial", {
+        signal: controller.signal
       });
-      
-      const text = response.text || "";
-      // Busca un número que pueda tener coma o punto decimal
-      const match = text.match(/\d+([.,]\d+)?/);
-      
-      if (match) {
-        // Normaliza la coma a punto
-        const rate = match[0].replace(',', '.');
-        setFormData(prev => ({ ...prev, exchangeRate: rate }));
-      } else {
-        alert("No se encontró una cotización clara en la respuesta.");
+
+      if (!response.ok) {
+        throw new Error("Servicio no disponible momentáneamente.");
       }
+      
+      const data = await response.json();
+      
+      // La API devuelve un objeto con { compra: number, venta: number, ... }
+      if (data && data.venta) {
+        setFormData(prev => ({ ...prev, exchangeRate: data.venta.toString() }));
+      } else {
+        throw new Error("Formato de datos incorrecto.");
+      }
+
     } catch (error: any) { 
         console.error(error);
-        alert("Error: " + (error.message || "Error desconocido al consultar cotización."));
+        const msg = error.name === 'AbortError' ? 'La solicitud tardó demasiado.' : (error.message || "Error desconocido");
+        alert("No se pudo obtener la cotización: " + msg);
     } finally { 
+        clearTimeout(timeoutId);
         setIsFetchingRate(false); 
     }
   };
