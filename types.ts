@@ -46,7 +46,7 @@ export interface ActivityLog {
   id: string;
   userId: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN';
-  entity: 'CLIENT' | 'PAYMENT' | 'PROFILE' | 'CASE';
+  entity: 'CLIENT' | 'PAYMENT' | 'PROFILE' | 'CASE' | 'USER_ROLE';
   description: string;
   timestamp: string;
 }
@@ -64,5 +64,6 @@ export interface AppState {
   cases: Case[];
   payments: Payment[];
   currentUser: User | null;
+  allUsers: User[]; // Lista de todos los usuarios para gestión de permisos
   activityLogs: ActivityLog[];
 }

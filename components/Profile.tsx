@@ -14,6 +14,9 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate, activityLogs =
   const [isSaved, setIsSaved] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Determinar si el usuario actual puede editar roles (Solo Admins)
+  const isAdmin = user?.role === 'admin';
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -105,7 +108,8 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate, activityLogs =
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Rol / Cargo</label>
                   <select 
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-estudio-dark outline-none transition-all font-medium"
+                    disabled={!isAdmin} // Solo los administradores pueden cambiar roles
+                    className={`w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-estudio-dark outline-none transition-all font-medium ${!isAdmin ? 'opacity-60 cursor-not-allowed' : ''}`}
                     value={formData.role}
                     onChange={e => setFormData({ ...formData, role: e.target.value as any })}
                   >
@@ -113,6 +117,7 @@ export const Profile: React.FC<ProfileProps> = ({ user, onUpdate, activityLogs =
                     <option value="abogado">Abogado Senior</option>
                     <option value="secretaria">Secretaría / Administración</option>
                   </select>
+                  {!isAdmin && <p className="text-[10px] text-red-400 mt-1">Solo administradores pueden cambiar roles.</p>}
                 </div>
               </div>
 

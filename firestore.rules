@@ -6,10 +6,22 @@ service cloud.firestore {
     function isAuthenticated() {
       return request.auth != null;
     }
+
+    // Función para identificar Super Admins por email (Case Insensitive)
+    function isSuperAdmin() {
+       return isAuthenticated() && 
+              request.auth.token.email != null && 
+              (
+                request.auth.token.email.lower() == 'matirossetto@msn.com' || 
+                request.auth.token.email.lower() == 'micheldivoym@gmail.com'
+              );
+    }
     
     // Reglas para la colección de usuarios
     match /users/{userId} {
-      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      // El usuario puede leer/escribir su propio documento.
+      // Los Super Admins pueden leer/escribir CUALQUIER documento de usuario.
+      allow read, write: if isAuthenticated() && (request.auth.uid == userId || isSuperAdmin());
     }
 
     // Reglas para Clientes

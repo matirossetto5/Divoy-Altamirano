@@ -4,6 +4,7 @@ import { Dashboard } from './components/Dashboard';
 import { Clients } from './components/Clients';
 import { Payments } from './components/Payments';
 import { Profile } from './components/Profile';
+import { UserManagement } from './components/UserManagement'; // Importar nuevo componente
 import { Auth } from './components/Auth';
 import { Client, Payment, User, AppState, ActivityLog, Case } from './types';
 import { auth, db } from './firebase';
@@ -15,9 +16,12 @@ import {
   writeBatch, getDocs, getDoc, setDoc 
 } from 'firebase/firestore';
 
+// Lista blanca de correos autorizados para gestión de permisos
+const SUPER_ADMINS = ['matirossetto@msn.com', 'micheldivoym@gmail.com'];
+
 const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
-  const [view, setView] = useState<'dashboard' | 'clients' | 'payments' | 'profile'>('dashboard');
+  const [view, setView] = useState<'dashboard' | 'clients' | 'payments' | 'profile' | 'users'>('dashboard');
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
@@ -26,8 +30,14 @@ const App: React.FC = () => {
     cases: [],
     payments: [],
     currentUser: null,
+    allUsers: [], // Inicializar lista de usuarios
     activityLogs: []
   });
+
+  // Check case-insensitive
+  const isSuperAdmin = user?.email 
+    ? SUPER_ADMINS.some(adminEmail => adminEmail.toLowerCase() === user.email?.toLowerCase())
+    : false;
 
   // Helper para limpiar undefined (Firestore no acepta undefined)
   const cleanData = (data: any) => {
@@ -47,10 +57,11 @@ const App: React.FC = () => {
       console.log("Auth state changed:", firebaseUser?.uid);
       if (firebaseUser) {
         // Datos básicos desde Auth
+        // CAMBIO: Rol por defecto 'secretaria' para limitar acceso a nuevos usuarios
         let userData: User = {
           id: firebaseUser.uid,
           name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
-          role: 'abogado', 
+          role: 'secretaria', 
           email: firebaseUser.email || '',
           avatar: firebaseUser.photoURL || undefined
         };
@@ -64,9 +75,17 @@ const App: React.FC = () => {
             userData = {
               ...userData,
               name: data.name || userData.name,
-              role: data.role || userData.role,
+              role: data.role || userData.role, // Si ya tiene rol en BD, se respeta
               avatar: data.avatar || userData.avatar
             };
+            // AUTO-REPARACIÓN: Si el usuario existe pero no tiene email en Firestore, lo guardamos ahora.
+            // Esto asegura que aparezca en la lista de usuarios del Admin.
+            if (!data.email && firebaseUser.email) {
+                await setDoc(userDocRef, { email: firebaseUser.email }, { merge: true });
+            }
+          } else {
+             // Si el usuario no existe en Firestore (ej: primer login), crearlo
+             await setDoc(userDocRef, cleanData(userData));
           }
         } catch (e) {
           console.error("Error cargando perfil extendido:", e);
@@ -74,6 +93,16 @@ const App: React.FC = () => {
 
         setUser(userData);
         setState(prev => ({ ...prev, currentUser: userData }));
+
+        // RESTRICCIÓN DE VISTA SEGÚN ROL
+        // Si es secretaria, no puede ver el dashboard. Redirigir a clientes.
+        if (userData.role === 'secretaria') {
+            setView('clients');
+        } else {
+            // Si es admin/abogado, mantiene la vista actual o va al dashboard por defecto
+            setView(current => current === 'users' ? 'dashboard' : current); 
+        }
+
       } else {
         setUser(null);
         setState(prev => ({ ...prev, currentUser: null }));
@@ -86,12 +115,11 @@ const App: React.FC = () => {
   // 2. Suscripción a Datos (Solo si hay usuario logueado)
   useEffect(() => {
     if (!user) {
-      setState({ clients: [], cases: [], payments: [], currentUser: null, activityLogs: [] });
+      setState({ clients: [], cases: [], payments: [], currentUser: null, allUsers: [], activityLogs: [] });
       return;
     }
 
     // Consultas GLOBALES (Todos ven todo)
-    // Se han removido los filtros where("userId", "==", user.id) para compartir información
     const qClients = query(collection(db, "clients"));
     const qCases = query(collection(db, "cases"));
     const qPayments = query(collection(db, "payments"));
@@ -119,13 +147,45 @@ const App: React.FC = () => {
       setState(prev => ({ ...prev, activityLogs: logsData }));
     });
 
+    // SUSCRIPCIÓN ESPECIAL: USUARIOS (Solo para Super Admins)
+    let unsubUsers = () => {};
+    // Verificar isSuperAdmin calculado anteriormente
+    if (isSuperAdmin) {
+       const qUsers = query(collection(db, "users"));
+       unsubUsers = onSnapshot(qUsers, 
+        (snapshot) => {
+          let usersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+          
+          // FILTRO ROBUSTO: Mostrar solo usuarios con email válido
+          // Esto elimina duplicados antiguos o usuarios mal formados
+          usersData = usersData.filter(u => u.email && u.email.includes('@'));
+
+          // Ordenar: primero el usuario actual
+          usersData.sort((a, b) => {
+             if (a.id === user.id) return -1;
+             if (b.id === user.id) return 1;
+             return a.name.localeCompare(b.name);
+          });
+          setState(prev => ({ ...prev, allUsers: usersData }));
+        },
+        (error) => {
+          console.error("Error fetching users collection:", error);
+          // Si falla por permisos, evitamos crashear la app
+          if (error.code === 'permission-denied') {
+             console.warn("Acceso denegado a la lista de usuarios. Verifica los permisos de super admin.");
+          }
+        }
+       );
+    }
+
     return () => {
       unsubClients();
       unsubCases();
       unsubPayments();
       unsubLogs();
+      unsubUsers();
     };
-  }, [user?.id]);
+  }, [user?.id, user?.email, isSuperAdmin]); // Re-ejecutar si cambia el usuario o el estado de admin
 
   // Helpers para Firestore
   const logActivity = async (action: ActivityLog['action'], entity: ActivityLog['entity'], description: string) => {
@@ -161,19 +221,58 @@ const App: React.FC = () => {
       const userRef = doc(db, "users", updatedUser.id);
       await setDoc(userRef, cleanData({
         name: updatedUser.name,
-        role: updatedUser.role,
+        // No actualizamos el rol desde el perfil personal para evitar escalada de privilegios
+        // role: updatedUser.role, 
         avatar: updatedUser.avatar || null,
         email: updatedUser.email
       }), { merge: true });
 
       // 3. Actualizar estado local inmediatamente
-      setUser(updatedUser);
-      setState(prev => ({ ...prev, currentUser: updatedUser }));
+      setUser(prev => prev ? ({ ...prev, name: updatedUser.name, avatar: updatedUser.avatar }) : null);
       
       logActivity('UPDATE', 'PROFILE', 'Actualizó su perfil');
     } catch (e) {
       console.error(e);
       alert("Error al guardar el perfil. Intenta nuevamente.");
+    }
+  };
+
+  // --- LOGICA DE ACTUALIZACIÓN DE ROLES (Super Admin) ---
+  const handleUpdateRole = async (targetUserId: string, newRole: User['role']) => {
+    if (!isSuperAdmin) {
+      alert("No tienes permisos para realizar esta acción.");
+      return;
+    }
+    try {
+      const userRef = doc(db, "users", targetUserId);
+      await updateDoc(userRef, { role: newRole });
+      
+      // Encontrar nombre para el log
+      const targetUser = state.allUsers.find(u => u.id === targetUserId);
+      logActivity('UPDATE', 'USER_ROLE', `Cambió rol de ${targetUser?.name || targetUserId} a ${newRole}`);
+      alert("Permisos actualizados correctamente.");
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  };
+
+  // --- LOGICA DE ELIMINACIÓN DE USUARIOS (Super Admin) ---
+  const handleDeleteUser = async (targetUserId: string) => {
+    if (!isSuperAdmin) {
+      alert("No tienes permisos para eliminar usuarios.");
+      return;
+    }
+    try {
+      const userRef = doc(db, "users", targetUserId);
+      await deleteDoc(userRef);
+      
+      // Encontrar nombre para el log
+      const targetUser = state.allUsers.find(u => u.id === targetUserId);
+      logActivity('DELETE', 'USER_ROLE', `Eliminó usuario de la lista: ${targetUser?.name || targetUserId}`);
+    } catch (e) {
+      console.error(e);
+      alert("Error al eliminar usuario.");
     }
   };
 
@@ -314,6 +413,7 @@ const App: React.FC = () => {
         onLogout={handleLogout} 
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
+        isSuperAdmin={isSuperAdmin}
       />
       
       <main className="flex-1 lg:ml-64 w-full">
@@ -337,7 +437,10 @@ const App: React.FC = () => {
           <header className="hidden lg:flex mb-8 flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold text-slate-800">
-                {view === 'dashboard' ? 'Panel Principal' : view === 'clients' ? 'Clientes' : view === 'payments' ? 'Cobros' : 'Perfil'}
+                {view === 'dashboard' ? 'Panel Principal' : 
+                 view === 'clients' ? 'Clientes' : 
+                 view === 'payments' ? 'Cobros' : 
+                 view === 'users' ? 'Equipo y Permisos' : 'Perfil'}
               </h1>
               <p className="text-slate-500">Estudio Jurídico | {user.name}</p>
             </div>
@@ -346,7 +449,10 @@ const App: React.FC = () => {
           {/* Mobile Title for context */}
           <div className="lg:hidden mb-6">
              <h2 className="text-xl font-bold text-slate-800">
-                {view === 'dashboard' ? 'Panel Principal' : view === 'clients' ? 'Clientes' : view === 'payments' ? 'Cobros' : 'Perfil'}
+                {view === 'dashboard' ? 'Panel Principal' : 
+                 view === 'clients' ? 'Clientes' : 
+                 view === 'payments' ? 'Cobros' : 
+                 view === 'users' ? 'Equipo y Permisos' : 'Perfil'}
              </h2>
           </div>
 
@@ -362,6 +468,14 @@ const App: React.FC = () => {
             <Payments 
               payments={state.payments} clients={state.clients} cases={state.cases}
               onAddPayment={addPayment} onUpdatePayment={updatePayment} onDeletePayment={deletePayment}
+            />
+          )}
+          {view === 'users' && isSuperAdmin && (
+            <UserManagement 
+              currentUser={state.currentUser}
+              allUsers={state.allUsers}
+              onUpdateRole={handleUpdateRole}
+              onDeleteUser={handleDeleteUser}
             />
           )}
           {view === 'profile' && <Profile user={state.currentUser} onUpdate={updateUser} activityLogs={state.activityLogs} />}

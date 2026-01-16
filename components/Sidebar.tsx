@@ -9,14 +9,35 @@ interface SidebarProps {
   onClearCache?: () => void;
   isOpen?: boolean;
   onClose?: () => void;
+  isSuperAdmin?: boolean; // Nueva prop para controlar acceso especial
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, onLogout, onClearCache, isOpen, onClose }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, onLogout, onClearCache, isOpen, onClose, isSuperAdmin }) => {
+  // Definición del menú con permisos
   const menuItems = [
-    { id: 'dashboard', label: 'Inicio', icon: '🏠' },
-    { id: 'clients', label: 'Clientes', icon: '👥' },
-    { id: 'payments', label: 'Honorarios', icon: '💰' },
+    { 
+      id: 'dashboard', 
+      label: 'Inicio', 
+      icon: '🏠', 
+      allowed: ['admin', 'abogado'] 
+    },
+    { 
+      id: 'clients', 
+      label: 'Clientes', 
+      icon: '👥', 
+      allowed: ['admin', 'abogado', 'secretaria'] 
+    },
+    { 
+      id: 'payments', 
+      label: 'Honorarios', 
+      icon: '💰', 
+      allowed: ['admin', 'abogado', 'secretaria'] 
+    },
   ];
+
+  // Filtrar ítems según el rol del usuario actual
+  const userRole = user?.role || 'secretaria';
+  const visibleItems = menuItems.filter(item => item.allowed.includes(userRole));
 
   const handleMenuClick = (viewId: string) => {
     setView(viewId);
@@ -52,7 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, on
           </div>
 
           <nav className="space-y-1 flex-1">
-            {menuItems.map((item) => (
+            {visibleItems.map((item) => (
               <button
                 key={item.id}
                 onClick={() => handleMenuClick(item.id)}
@@ -66,6 +87,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, setView, user, on
                 <span className="font-medium">{item.label}</span>
               </button>
             ))}
+
+            {/* Ítem Especial para Super Admins */}
+            {isSuperAdmin && (
+               <div className="pt-4 mt-4 border-t border-slate-800">
+                  <p className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Administración</p>
+                  <button
+                    onClick={() => handleMenuClick('users')}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                      currentView === 'users' 
+                      ? 'bg-purple-600/20 text-purple-400 border border-purple-500/30 shadow-inner' 
+                      : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-lg">🛡️</span>
+                    <span className="font-medium">Equipo</span>
+                  </button>
+               </div>
+            )}
           </nav>
 
           <div className="pt-6 border-t border-slate-800">
