@@ -126,6 +126,13 @@ export const Auth: React.FC<AuthProps> = ({ onLogin }) => {
           </div>
         </form>
       </div>
+
+      {/* Footer */}
+      <div className="mt-8 text-center px-4">
+        <p className="text-xs text-slate-500">
+          © 2026 Divoy-Altamirano Estudio Jurídico. Todos los derechos reservados. | Desarrollado por <span className="font-bold text-slate-400">INGROMA</span>
+        </p>
+      </div>
     </div>
   );
 };

@@ -380,6 +380,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
           )}
         </div>
       </div>
+      
+      {/* Footer */}
+      <div className="mt-8 pt-6 border-t border-slate-200 text-center">
+        <p className="text-xs text-slate-400">
+          © 2026 Divoy-Altamirano Estudio Jurídico. Todos los derechos reservados. | Desarrollado por <span className="font-bold text-slate-500">INGROMA</span>
+        </p>
+      </div>
     </div>
   );
 };
