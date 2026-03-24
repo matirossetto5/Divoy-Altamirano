@@ -433,7 +433,7 @@ const App: React.FC = () => {
            </div>
         </div>
 
-        <div className="p-4 md:p-8">
+        <div className="p-4 md:p-8 max-w-7xl mx-auto">
           <header className="hidden lg:flex mb-8 flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <h1 className="text-2xl font-bold text-slate-800">

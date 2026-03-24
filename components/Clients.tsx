@@ -28,6 +28,7 @@ export const Clients: React.FC<ClientsProps> = ({
 
   const [showCaseForm, setShowCaseForm] = useState(false);
   const [editingCaseId, setEditingCaseId] = useState<string | null>(null);
+  const [expandedCaseId, setExpandedCaseId] = useState<string | null>(null);
   const [caseForm, setCaseForm] = useState({
     title: '', description: '', totalFees: '', currency: 'ARS' as Currency, status: 'ACTIVO' as 'ACTIVO' | 'CERRADO', location: 'PICO' as Location
   });
@@ -138,7 +139,7 @@ export const Clients: React.FC<ClientsProps> = ({
       {/* Desktop Table View (Hidden on Mobile) */}
       <div className="hidden md:block bg-white rounded-2xl border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left whitespace-nowrap">
+          <table className="w-full text-left">
             <thead className="bg-slate-50 border-b">
               <tr>
                 <th className="px-6 py-4 text-sm font-bold text-slate-600">Cliente</th>
@@ -387,6 +388,39 @@ export const Clients: React.FC<ClientsProps> = ({
                             <p className="text-sm font-bold text-amber-600">{c.currency} {pending.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
                           </div>
                         </div>
+
+                        {/* Botón para ver pagos */}
+                        <div className="mt-4 pt-3 border-t border-slate-100 flex justify-center">
+                          <button 
+                            onClick={() => setExpandedCaseId(expandedCaseId === c.id ? null : c.id)}
+                            className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors"
+                          >
+                            {expandedCaseId === c.id ? 'Ocultar Pagos' : 'Ver Pagos'}
+                            <svg className={`w-4 h-4 transition-transform ${expandedCaseId === c.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                          </button>
+                        </div>
+
+                        {/* Lista de pagos */}
+                        {expandedCaseId === c.id && (
+                          <div className="mt-3 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-100 animate-in fade-in slide-in-from-top-2 duration-200">
+                            {paymentsList.length > 0 ? paymentsList.map(p => (
+                              <div key={p.id} className="flex justify-between items-center text-sm border-b border-slate-200 last:border-0 pb-2 last:pb-0 pt-2 first:pt-0">
+                                <div>
+                                  <p className="font-semibold text-slate-800">{p.concept}</p>
+                                  <p className="text-[10px] text-slate-500">{p.date}</p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-bold text-slate-900">{p.currency === 'USD' ? 'U$D' : '$'} {p.amount.toLocaleString()}</p>
+                                  {p.currency !== c.currency && p.exchangeRate && (
+                                    <p className="text-[9px] text-slate-400">Cotiz: ${p.exchangeRate}</p>
+                                  )}
+                                </div>
+                              </div>
+                            )) : (
+                              <p className="text-xs text-center text-slate-400 py-2">No hay pagos registrados.</p>
+                            )}
+                          </div>
+                        )}
                      </div>
                    );
                  })}

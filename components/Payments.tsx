@@ -194,14 +194,14 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       {/* Desktop Table View */}
       <div className="hidden md:block bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left whitespace-nowrap">
+          <table className="w-full text-left">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Fecha</th>
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Caja / Sede</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Sede</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Cliente / Causa</th>
-                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Monto</th>
+                <th className="px-6 py-4 text-sm font-semibold text-slate-600">Concepto</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Estado</th>
                 <th className="px-6 py-4 text-sm font-semibold text-slate-600">Acciones</th>
               </tr>
@@ -216,17 +216,17 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                         ? 'bg-purple-50 text-purple-700 border-purple-100' 
                         : 'bg-indigo-50 text-indigo-700 border-indigo-100'
                     }`}>
-                      {payment.location === 'BA' ? 'Bs. As.' : 'Gral. Pico'}
+                      {payment.location === 'BA' ? 'BA' : 'GP'}
                     </span>
                   </td>
                   <td className="px-6 py-4">
                     <p className="font-semibold text-slate-900">{getClientName(payment.clientId)}</p>
                     <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
-                  <td className="px-6 py-4 font-bold text-slate-900">
+                  <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap">
                     {payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}
                   </td>
+                  <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 rounded-lg text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
                   </td>
@@ -273,7 +273,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                     ? 'bg-purple-50 text-purple-700 border-purple-100' 
                     : 'bg-indigo-50 text-indigo-700 border-indigo-100'
                 }`}>
-                  {payment.location === 'BA' ? 'Bs. As.' : 'Gral. Pico'}
+                  {payment.location === 'BA' ? 'BA' : 'GP'}
               </span>
             </div>
             
@@ -318,7 +318,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               
               <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Caja / Sede</label>
+                <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Sede</label>
                 <div className="grid grid-cols-2 gap-2">
                   <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
                     <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => setFormData({...formData, location: 'PICO'})} className="hidden" />
