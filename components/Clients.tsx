@@ -13,17 +13,24 @@ interface ClientsProps {
   onDeleteCase: (caseId: string) => void;
 }
 
-export const Clients: React.FC<ClientsProps> = ({ 
-  clients, cases, payments, 
+const toTitleCase = (str: string) =>
+  str.trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+
+const formatAmount = (amount: number) =>
+  amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export const Clients: React.FC<ClientsProps> = ({
+  clients, cases, payments,
   onAddClient, onUpdateClient, onDeleteClient,
   onAddCase, onUpdateCase, onDeleteCase
 }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [locationFilter, setLocationFilter] = useState<'ALL' | 'PICO' | 'BA'>('ALL');
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
-  
+
   const [clientForm, setClientForm] = useState({ firstName: '', lastName: '', email: '', phone: '' });
 
   const [showCaseForm, setShowCaseForm] = useState(false);
@@ -35,21 +42,18 @@ export const Clients: React.FC<ClientsProps> = ({
 
   const handleCreateOrUpdateClient = (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedForm = {
+      ...clientForm,
+      firstName: toTitleCase(clientForm.firstName),
+      lastName: toTitleCase(clientForm.lastName),
+    };
     if (editingClientId) {
-      // Modo Edición
       const originalClient = clients.find(c => c.id === editingClientId);
       if (originalClient) {
-        onUpdateClient({
-          ...originalClient,
-          firstName: clientForm.firstName,
-          lastName: clientForm.lastName,
-          email: clientForm.email,
-          phone: clientForm.phone
-        });
+        onUpdateClient({ ...originalClient, ...normalizedForm });
       }
     } else {
-      // Modo Creación
-      onAddClient({ ...clientForm, id: '', createdAt: new Date().toISOString() });
+      onAddClient({ ...normalizedForm, id: '', createdAt: new Date().toISOString() });
     }
     closeModal();
   };
@@ -111,9 +115,12 @@ export const Clients: React.FC<ClientsProps> = ({
     setShowCaseForm(false);
   };
 
-  const filteredClients = clients.filter(c => 
-    `${c.firstName} ${c.lastName}`.toLowerCase().includes(searchTerm.toLowerCase())
-  ).sort((a, b) => a.lastName.localeCompare(b.lastName));
+  const filteredClients = clients.filter(c => {
+    const nameMatch = `${c.firstName} ${c.lastName}`.toLowerCase().includes(searchTerm.toLowerCase());
+    if (!nameMatch) return false;
+    if (locationFilter === 'ALL') return true;
+    return cases.some(ca => ca.clientId === c.id && ca.location === locationFilter);
+  }).sort((a, b) => a.lastName.localeCompare(b.lastName));
 
   // Cálculos para el modal de eliminación
   const statsToDelete = clientToDelete ? {
@@ -123,10 +130,10 @@ export const Clients: React.FC<ClientsProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Search and Add Button - Stacked on Mobile */}
+      {/* Search, Location Filter and Add Button */}
       <div className="flex flex-col sm:flex-row justify-between gap-4">
-        <input 
-          placeholder="Buscar por nombre o apellido..." 
+        <input
+          placeholder="Buscar por nombre o apellido..."
           className="flex-1 w-full sm:max-w-xs px-4 py-3 sm:py-2 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-estudio-primary/20 text-base shadow-sm"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -134,6 +141,27 @@ export const Clients: React.FC<ClientsProps> = ({
         <button onClick={openCreateModal} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary transition-colors text-white px-6 py-3 sm:py-2 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 active:scale-95">
           <span>+</span> Nuevo Cliente
         </button>
+      </div>
+
+      {/* Location Filter Tabs */}
+      <div className="flex gap-2">
+        {(['ALL', 'PICO', 'BA'] as const).map(loc => (
+          <button
+            key={loc}
+            onClick={() => setLocationFilter(loc)}
+            className={`px-4 py-2 rounded-xl text-sm font-bold border transition-colors ${
+              locationFilter === loc
+                ? loc === 'BA'
+                  ? 'bg-purple-600 text-white border-purple-600 shadow'
+                  : loc === 'PICO'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+                  : 'bg-estudio-dark text-white border-estudio-dark shadow'
+                : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {loc === 'ALL' ? 'Todos' : loc === 'PICO' ? '📍 Gral. Pico' : '📍 Buenos Aires'}
+          </button>
+        ))}
       </div>
 
       {/* Desktop Table View (Hidden on Mobile) */}
@@ -377,15 +405,15 @@ export const Clients: React.FC<ClientsProps> = ({
                         <div className="grid grid-cols-3 gap-2 border-t pt-4">
                           <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase">Pactado</p>
-                            <p className="text-sm font-bold">{c.currency} {c.totalFees?.toLocaleString()}</p>
+                            <p className="text-sm font-bold">{c.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(c.totalFees || 0)}</p>
                           </div>
                           <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-emerald-500">Cobrado</p>
-                            <p className="text-sm font-bold text-emerald-600">{c.currency} {totalPaid.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+                            <p className="text-sm font-bold text-emerald-600">{c.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(totalPaid)}</p>
                           </div>
                           <div className="text-center md:text-left">
                             <p className="text-[10px] font-bold text-slate-400 uppercase text-amber-500">Saldo</p>
-                            <p className="text-sm font-bold text-amber-600">{c.currency} {pending.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+                            <p className="text-sm font-bold text-amber-600">{c.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(pending)}</p>
                           </div>
                         </div>
 
@@ -410,9 +438,14 @@ export const Clients: React.FC<ClientsProps> = ({
                                   <p className="text-[10px] text-slate-500">{p.date}</p>
                                 </div>
                                 <div className="text-right">
-                                  <p className="font-bold text-slate-900">{p.currency === 'USD' ? 'U$D' : '$'} {p.amount.toLocaleString()}</p>
+                                  <div className="flex items-center gap-1 justify-end">
+                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${p.currency === 'USD' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-blue-50 text-blue-700 border-blue-100'}`}>
+                                      {p.currency}
+                                    </span>
+                                    <p className="font-bold text-slate-900">{p.currency === 'USD' ? 'U$D' : '$'} {formatAmount(p.amount)}</p>
+                                  </div>
                                   {p.currency !== c.currency && p.exchangeRate && (
-                                    <p className="text-[9px] text-slate-400">Cotiz: ${p.exchangeRate}</p>
+                                    <p className="text-[9px] text-slate-400">Cotiz: ${formatAmount(p.exchangeRate)}</p>
                                   )}
                                 </div>
                               </div>

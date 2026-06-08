@@ -10,10 +10,15 @@ interface PaymentsProps {
   onDeletePayment: (paymentId: string) => void;
 }
 
+const formatAmount = (amount: number) =>
+  amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, onAddPayment, onUpdatePayment, onDeletePayment }) => {
   const [showModal, setShowModal] = useState(false);
   const [isFetchingRate, setIsFetchingRate] = useState(false);
-  
+  const [clientSearch, setClientSearch] = useState('');
+  const [showClientDropdown, setShowClientDropdown] = useState(false);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
   
@@ -51,6 +56,22 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   });
 
   const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
+
+  // Clients that have at least one active case in the selected location
+  const clientsForLocation = clients.filter(c =>
+    cases.some(ca => ca.clientId === c.id && ca.location === formData.location && ca.status === 'ACTIVO')
+  ).sort((a, b) => a.lastName.localeCompare(b.lastName));
+
+  const searchFilteredClients = clientSearch.trim()
+    ? clientsForLocation.filter(c =>
+        `${c.lastName} ${c.firstName}`.toLowerCase().includes(clientSearch.toLowerCase())
+      )
+    : clientsForLocation;
+
+  const selectedClientObj = formData.clientId ? clients.find(c => c.id === formData.clientId) : null;
+  const selectedClientDisplayName = selectedClientObj
+    ? `${selectedClientObj.lastName}, ${selectedClientObj.firstName}`
+    : '';
 
   // Filtrado de pagos
   const filteredPayments = payments.filter(p => {
@@ -122,10 +143,12 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
   const closeModal = () => {
     setShowModal(false);
     setEditingId(null);
-    setFormData({ 
-      clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '', 
+    setClientSearch('');
+    setShowClientDropdown(false);
+    setFormData({
+      clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '',
       concept: '', date: new Date().toISOString().split('T')[0], status: 'PAGADO',
-      location: 'PICO' 
+      location: 'PICO'
     });
   };
 
@@ -138,14 +161,16 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   const startEdit = (e: React.MouseEvent, payment: Payment) => {
     e.stopPropagation();
-    setEditingId(payment.id); 
-    setFormData({ 
-      ...payment, 
-      amount: payment.amount.toString(), 
-      exchangeRate: payment.exchangeRate?.toString() || '', 
+    setEditingId(payment.id);
+    setClientSearch('');
+    setShowClientDropdown(false);
+    setFormData({
+      ...payment,
+      amount: payment.amount.toString(),
+      exchangeRate: payment.exchangeRate?.toString() || '',
       caseId: payment.caseId || '',
       location: payment.location || 'PICO'
-    }); 
+    });
     setShowModal(true);
   };
 
@@ -224,7 +249,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                     <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wide">{getCaseTitle(payment.caseId)}</p>
                   </td>
                   <td className="px-6 py-4 font-bold text-slate-900 whitespace-nowrap">
-                    {payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}
+                    {payment.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(payment.amount)}
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-700">{payment.concept}</td>
                   <td className="px-6 py-4">
@@ -286,7 +311,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               <div>
                 <p className="text-xs text-slate-400 mb-0.5">{payment.concept}</p>
                 <div className="flex gap-2 items-center">
-                   <p className="font-bold text-xl text-slate-900">{payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}</p>
+                   <p className="font-bold text-xl text-slate-900">{payment.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(payment.amount)}</p>
                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${payment.status === 'PAGADO' ? 'text-green-600 bg-green-50' : 'text-amber-600 bg-amber-50'}`}>{payment.status}</span>
                 </div>
               </div>
@@ -321,11 +346,11 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                 <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Sede</label>
                 <div className="grid grid-cols-2 gap-2">
                   <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
-                    <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => setFormData({...formData, location: 'PICO'})} className="hidden" />
+                    <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => { setFormData({...formData, location: 'PICO', clientId: '', caseId: ''}); setClientSearch(''); }} className="hidden" />
                     📍 Gral. Pico
                   </label>
                   <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'BA' ? 'bg-white border-purple-500 text-purple-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
-                    <input type="radio" name="location" value="BA" checked={formData.location === 'BA'} onChange={() => setFormData({...formData, location: 'BA'})} className="hidden" />
+                    <input type="radio" name="location" value="BA" checked={formData.location === 'BA'} onChange={() => { setFormData({...formData, location: 'BA', clientId: '', caseId: ''}); setClientSearch(''); }} className="hidden" />
                     📍 Buenos Aires
                   </label>
                 </div>
@@ -333,10 +358,40 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Cliente</label>
-                <select required className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.clientId} onChange={e => setFormData({...formData, clientId: e.target.value, caseId: ''})}>
-                  <option value="">Seleccionar cliente...</option>
-                  {clients.map(c => <option key={c.id} value={c.id}>{c.lastName}, {c.firstName}</option>)}
-                </select>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder={selectedClientDisplayName || 'Buscar cliente...'}
+                    className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none"
+                    value={showClientDropdown ? clientSearch : selectedClientDisplayName}
+                    onChange={e => {
+                      setClientSearch(e.target.value);
+                      setShowClientDropdown(true);
+                      if (!e.target.value) setFormData({...formData, clientId: '', caseId: ''});
+                    }}
+                    onFocus={() => { setClientSearch(''); setShowClientDropdown(true); }}
+                    onBlur={() => setTimeout(() => setShowClientDropdown(false), 150)}
+                  />
+                  {showClientDropdown && (
+                    <div className="absolute z-50 w-full bg-white border border-slate-200 rounded-xl shadow-xl mt-1 max-h-48 overflow-y-auto">
+                      {searchFilteredClients.length > 0 ? searchFilteredClients.map(c => (
+                        <button key={c.id} type="button"
+                          className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-sm font-medium border-b last:border-0 border-slate-100"
+                          onMouseDown={e => { e.preventDefault(); setFormData({...formData, clientId: c.id, caseId: ''}); setClientSearch(''); setShowClientDropdown(false); }}>
+                          {c.lastName}, {c.firstName}
+                        </button>
+                      )) : (
+                        <p className="px-4 py-3 text-sm text-slate-400 text-center">
+                          {clientsForLocation.length === 0
+                            ? 'Sin clientes con causas activas en esta sede'
+                            : 'Sin resultados'}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {/* Hidden required input for validation */}
+                <input type="text" className="sr-only" required readOnly value={formData.clientId} tabIndex={-1} />
               </div>
               
               <div>
@@ -400,7 +455,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                <p className="text-sm text-slate-500 mt-2">
                  Concepto: <span className="font-semibold">{paymentToDelete.concept}</span>
                  <br />
-                 Monto: <span className="font-semibold">{paymentToDelete.currency === 'USD' ? 'U$D' : '$'} {paymentToDelete.amount}</span>
+                 Monto: <span className="font-semibold">{paymentToDelete.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(paymentToDelete.amount)}</span>
                </p>
              </div>
              <div className="flex gap-3">

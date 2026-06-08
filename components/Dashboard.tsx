@@ -20,7 +20,7 @@ const CustomTooltip = ({ active, payload, label, currency }: CustomTooltipProps)
       <div className="bg-white p-3 border border-slate-100 shadow-xl rounded-xl z-50">
         <p className="text-xs font-bold text-slate-500 uppercase mb-1">{label}</p>
         <p className={`text-lg font-bold ${currency === 'ARS' ? 'text-emerald-600' : 'text-blue-600'}`}>
-          {currency === 'USD' ? 'U$D' : '$'} {payload[0].value?.toLocaleString('es-AR')}
+          {currency === 'USD' ? 'U$D' : 'ARS $'} {payload[0].value?.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </p>
       </div>
     );
@@ -242,7 +242,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-emerald-500">
               <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (ARS)</p>
-              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">${totalPaidArs.toLocaleString('es-AR')}</p>
+              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">ARS $ {totalPaidArs.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               <div className="mt-2 text-xs text-emerald-600 font-bold uppercase tracking-tighter flex justify-between">
                  <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
                  {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
@@ -250,7 +250,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
             </div>
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-blue-500">
               <p className="text-slate-500 text-sm font-medium mb-1">Total Cobrado (USD)</p>
-              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">U$D {totalPaidUsd.toLocaleString('en-US')}</p>
+              <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">U$D {totalPaidUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               <div className="mt-2 text-xs text-blue-600 font-bold uppercase tracking-tighter flex justify-between">
                  <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
                  {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
@@ -324,12 +324,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-amber-500">
             <p className="text-slate-500 text-sm font-medium mb-1">Restante (ARS)</p>
-            <p className="text-2xl md:text-3xl font-bold text-amber-600 truncate">${totals.restanteArs.toLocaleString('es-AR')}</p>
+            <p className="text-2xl md:text-3xl font-bold text-amber-600 truncate">ARS $ {totals.restanteArs.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <div className="mt-2 text-xs text-amber-500 font-medium">Suma de saldos pendientes</div>
             </div>
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-slate-400">
             <p className="text-slate-500 text-sm font-medium mb-1">Restante (USD)</p>
-            <p className="text-2xl md:text-3xl font-bold text-slate-700 truncate">U$D {totals.restanteUsd.toLocaleString('en-US')}</p>
+            <p className="text-2xl md:text-3xl font-bold text-slate-700 truncate">U$D {totals.restanteUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
             <div className="mt-2 text-xs text-slate-500 font-medium">Suma de saldos pendientes</div>
             </div>
         </div>
@@ -366,7 +366,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
                 </div>
               </div>
               <div className="text-right shrink-0 ml-2">
-                <p className="text-sm font-bold text-slate-900">{payment.currency === 'USD' ? 'U$D' : '$'} {payment.amount.toLocaleString()}</p>
+                <p className="text-sm font-bold text-slate-900">{payment.currency === 'USD' ? 'U$D' : 'ARS $'} {payment.amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 <p className={`text-[10px] font-bold uppercase tracking-wider ${payment.status === 'PAGADO' ? 'text-green-600' : 'text-amber-600'}`}>
                   {payment.status}
                 </p>
