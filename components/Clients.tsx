@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Client, Payment, Currency, Case, Location } from '../types';
+import { formatCurrencyInput, onlyDigits, digitsToNumber, numberToDigits } from '../utils/currency';
 
 interface ClientsProps {
   clients: Client[];
@@ -99,7 +100,7 @@ export const Clients: React.FC<ClientsProps> = ({
       clientId: selectedClient.id,
       title: caseForm.title,
       description: caseForm.description,
-      totalFees: parseFloat(caseForm.totalFees) || 0,
+      totalFees: digitsToNumber(caseForm.totalFees),
       currency: caseForm.currency,
       status: caseForm.status,
       location: caseForm.location,
@@ -349,7 +350,7 @@ export const Clients: React.FC<ClientsProps> = ({
                    <input required placeholder="Título / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
                    <textarea placeholder="Descripción adicional..." className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" rows={2} value={caseForm.description} onChange={e => setCaseForm({...caseForm, description: e.target.value})} />
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input type="number" placeholder="Honorarios Pactados" className="w-full p-3 border rounded-xl" value={caseForm.totalFees} onChange={e => setCaseForm({...caseForm, totalFees: e.target.value})} />
+                      <input type="text" inputMode="decimal" placeholder={`Honorarios Pactados (${caseForm.currency === 'USD' ? 'US$' : '$'} 0,00)`} className="w-full p-3 border rounded-xl" value={formatCurrencyInput(caseForm.totalFees, caseForm.currency)} onChange={e => setCaseForm({...caseForm, totalFees: onlyDigits(e.target.value)})} />
                       <select className="w-full p-3 border rounded-xl bg-white" value={caseForm.currency} onChange={e => setCaseForm({...caseForm, currency: e.target.value as Currency})}>
                         <option value="ARS">ARS</option>
                         <option value="USD">USD</option>
@@ -397,7 +398,7 @@ export const Clients: React.FC<ClientsProps> = ({
                               </div>
                            </div>
                            <div className="flex gap-1 shrink-0 ml-2">
-                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: c.totalFees?.toString() || '', currency: c.currency, status: c.status as any, location: c.location || 'PICO' }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded hover:bg-blue-100 transition-colors" title="Editar">✏️</button>
+                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: numberToDigits(c.totalFees), currency: c.currency, status: c.status as any, location: c.location || 'PICO' }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded hover:bg-blue-100 transition-colors" title="Editar">✏️</button>
                              <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 bg-red-50 rounded hover:bg-red-100 transition-colors" title="Borrar">🗑️</button>
                            </div>
                         </div>

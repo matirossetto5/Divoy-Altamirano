@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Payment, Client, Currency, Case, Location } from '../types';
+import { formatCurrencyInput, onlyDigits, digitsToNumber, numberToDigits } from '../utils/currency';
 
 interface PaymentsProps {
   payments: Payment[];
@@ -121,7 +122,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       id: editingId || Math.random().toString(36).substr(2, 9),
       clientId: formData.clientId,
       caseId: formData.caseId,
-      amount: parseFloat(formData.amount),
+      amount: digitsToNumber(formData.amount),
       currency: formData.currency,
       exchangeRate: formData.exchangeRate ? parseFloat(formData.exchangeRate) : undefined,
       concept: formData.concept,
@@ -166,7 +167,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
     setShowClientDropdown(false);
     setFormData({
       ...payment,
-      amount: payment.amount.toString(),
+      amount: numberToDigits(payment.amount),
       exchangeRate: payment.exchangeRate?.toString() || '',
       caseId: payment.caseId || '',
       location: payment.location || 'PICO'
@@ -406,7 +407,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Monto</label>
-                  <input required type="number" step="0.01" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})} />
+                  <input required type="text" inputMode="decimal" placeholder={`${formData.currency === 'USD' ? 'US$' : '$'} 0,00`} className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formatCurrencyInput(formData.amount, formData.currency)} onChange={e => setFormData({...formData, amount: onlyDigits(e.target.value)})} />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Moneda</label>
