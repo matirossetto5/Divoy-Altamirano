@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Client, Payment, Currency, Case, Location } from '../types';
-import { formatCurrencyInput, onlyDigits, digitsToNumber, numberToDigits } from '../utils/currency';
+import { digitsToNumber, numberToDigits } from '../utils/currency';
+import CurrencyInput from './CurrencyInput';
 
 interface ClientsProps {
   clients: Client[];
@@ -350,7 +351,7 @@ export const Clients: React.FC<ClientsProps> = ({
                    <input required placeholder="Título / Carátula" className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" value={caseForm.title} onChange={e => setCaseForm({...caseForm, title: e.target.value})} />
                    <textarea placeholder="Descripción adicional..." className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-emerald-500/20 outline-none" rows={2} value={caseForm.description} onChange={e => setCaseForm({...caseForm, description: e.target.value})} />
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input type="text" inputMode="decimal" placeholder={`Honorarios Pactados (${caseForm.currency === 'USD' ? 'US$' : '$'} 0,00)`} className="w-full p-3 border rounded-xl" value={formatCurrencyInput(caseForm.totalFees, caseForm.currency)} onChange={e => setCaseForm({...caseForm, totalFees: onlyDigits(e.target.value)})} />
+                      <CurrencyInput placeholder={`Honorarios Pactados (${caseForm.currency === 'USD' ? 'US$' : '$'} 0,00)`} className="w-full p-3 border rounded-xl" digits={caseForm.totalFees} currency={caseForm.currency} onDigitsChange={d => setCaseForm(prev => ({...prev, totalFees: d}))} />
                       <select className="w-full p-3 border rounded-xl bg-white" value={caseForm.currency} onChange={e => setCaseForm({...caseForm, currency: e.target.value as Currency})}>
                         <option value="ARS">ARS</option>
                         <option value="USD">USD</option>

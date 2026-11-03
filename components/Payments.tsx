@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Payment, Client, Currency, Case, Location } from '../types';
-import { formatCurrencyInput, onlyDigits, digitsToNumber, numberToDigits } from '../utils/currency';
+import { digitsToNumber, numberToDigits } from '../utils/currency';
+import CurrencyInput from './CurrencyInput';
 
 interface PaymentsProps {
   payments: Payment[];
@@ -56,27 +57,12 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
     location: 'PICO' as Location
   });
 
-  const montoInputRef = useRef<HTMLInputElement>(null);
-
-  // The input always displays a fixed ",00" decimal suffix that the user can't
-  // actually edit, so raw digits must be taken only from the integer part
-  // (before the last comma) to avoid the decimal digits leaking into the amount.
-  const handleMontoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    const commaIndex = raw.lastIndexOf(',');
-    const integerPart = commaIndex >= 0 ? raw.slice(0, commaIndex) : raw;
-    setFormData(prev => ({ ...prev, amount: onlyDigits(integerPart) }));
+  // Accepts digits and a single decimal separator (comma or dot).
+  const sanitizeRate = (value: string): string => {
+    const cleaned = value.replace(/[^\d.,]/g, '').replace(',', '.');
+    const [intPart, ...rest] = cleaned.split('.');
+    return rest.length ? `${intPart}.${rest.join('').replace(/[.,]/g, '')}` : intPart;
   };
-
-  // Keep the caret just before the fixed ",00" suffix so typing/backspacing
-  // always affects the integer part instead of the non-editable decimals.
-  useEffect(() => {
-    const el = montoInputRef.current;
-    if (el && document.activeElement === el) {
-      const pos = Math.max(0, el.value.length - 3);
-      el.setSelectionRange(pos, pos);
-    }
-  }, [formData.amount, formData.currency]);
 
   const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
 
@@ -429,7 +415,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Monto</label>
-                  <input ref={montoInputRef} required type="text" inputMode="decimal" placeholder={`${formData.currency === 'USD' ? 'US$' : '$'} 0,00`} className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formatCurrencyInput(formData.amount, formData.currency)} onChange={handleMontoChange} />
+                  <CurrencyInput required placeholder={`${formData.currency === 'USD' ? 'US$' : '$'} 0,00`} className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" digits={formData.amount} currency={formData.currency} onDigitsChange={d => setFormData(prev => ({ ...prev, amount: d }))} />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Moneda</label>
@@ -447,7 +433,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                     {isFetchingRate ? '⌛' : '✨ Obtener'}
                   </button>
                 </div>
-                <input type="number" step="0.01" placeholder="Ej: 1100.50" className="w-full px-4 py-3 border rounded-xl bg-white font-bold focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: e.target.value})} />
+                <input type="text" inputMode="decimal" placeholder="Ej: 1100,50" className="w-full px-4 py-3 border rounded-xl bg-white font-bold focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: sanitizeRate(e.target.value)})} />
               </div>
 
               <input required type="text" placeholder="Concepto (Ej: Adelanto)" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.concept} onChange={e => setFormData({...formData, concept: e.target.value})} />
