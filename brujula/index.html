@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Brújula de amigos</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Pantalla 1: entrar a una sala -->
+<main id="setup" class="screen">
+  <div class="brand">
+    <svg viewBox="0 0 100 100" class="brand-arrow" aria-hidden="true"><path d="M50 8 L78 86 L50 70 L22 86 Z"/></svg>
+    <h1>Brújula de amigos</h1>
+    <p class="muted">Prototipo · encontrá a tu grupo con una flecha</p>
+  </div>
+
+  <label>Tu nombre
+    <input id="name" maxlength="20" autocomplete="nickname" placeholder="Ej: Mati">
+  </label>
+
+  <label>Código de sala
+    <div class="row">
+      <input id="room" maxlength="20" autocapitalize="characters" placeholder="Ej: K7QF-2MZD">
+      <button id="newRoom" class="ghost" type="button">Nueva</button>
+    </div>
+  </label>
+  <p class="muted small">Todos los del grupo tienen que poner el mismo código. La ubicación viaja cifrada con ese código.</p>
+
+  <button id="start" class="primary" type="button">Entrar</button>
+  <button id="demo" class="ghost" type="button">Probar solo (modo demo)</button>
+
+  <p id="setupMsg" class="warn small" hidden></p>
+
+  <details class="small muted">
+    <summary>Cómo funciona</summary>
+    <p>Cada celular manda su GPS cada pocos segundos a los demás de la sala. La flecha usa la brújula del celular para apuntar hacia la persona que elijas. Esta versión necesita internet; el dispositivo final va a funcionar por radio, sin señal.</p>
+    <p>Para que la brújula funcione bien, sostené el celular horizontal. Si la flecha baila, mové el celular haciendo un "8" en el aire.</p>
+  </details>
+</main>
+
+<!-- Pantalla 2: la brújula -->
+<main id="compass" class="screen" hidden>
+  <header class="status">
+    <span id="stGps" class="pill">GPS …</span>
+    <span id="stCompass" class="pill">Brújula …</span>
+    <span id="stNet" class="pill">Red …</span>
+  </header>
+
+  <div class="dial-wrap">
+    <div id="dial" class="dial">
+      <div id="rose" class="rose"><span class="north">N</span></div>
+      <svg id="arrow" viewBox="0 0 100 100" class="arrow" aria-label="Flecha hacia la persona elegida">
+        <path d="M50 6 L80 88 L50 70 L20 88 Z"/>
+      </svg>
+    </div>
+  </div>
+
+  <section class="target">
+    <div id="tName" class="t-name">Esperando a tu grupo…</div>
+    <div id="tDist" class="t-dist">—</div>
+    <div id="tInfo" class="t-info muted"></div>
+  </section>
+
+  <section>
+    <div class="muted small">Buscar a:</div>
+    <div id="peers" class="chips"></div>
+  </section>
+
+  <footer class="actions">
+    <button id="meet" class="ghost" type="button">📍 Punto de encuentro acá</button>
+    <button id="share" class="ghost" type="button">Invitar</button>
+    <button id="leave" class="ghost danger" type="button">Salir</button>
+  </footer>
+  <p id="hint" class="muted small center"></p>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="mqtt.min.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
