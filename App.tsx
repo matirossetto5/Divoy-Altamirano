@@ -13,7 +13,7 @@ import { onAuthStateChanged, signOut, updateProfile } from 'firebase/auth';
 import { 
   collection, query, where, onSnapshot, 
   addDoc, updateDoc, deleteDoc, doc, 
-  writeBatch, getDocs, getDoc, setDoc 
+  writeBatch, getDocs, getDoc, setDoc, deleteField 
 } from 'firebase/firestore';
 
 // Lista blanca de correos autorizados para gestión de permisos
@@ -382,7 +382,12 @@ const App: React.FC = () => {
     try {
       const payRef = doc(db, "payments", p.id);
       const { id, ...data } = p;
-      await updateDoc(payRef, cleanData(data));
+      // Si se borró la cotización, quitarla también de la base
+      await updateDoc(payRef, {
+        ...cleanData(data),
+        ...(data.exchangeRate === undefined ? { exchangeRate: deleteField() } : {})
+      });
+      logActivity('UPDATE', 'PAYMENT', `Modificó cobro: ${p.concept}`);
     } catch (e) { 
       console.error(e);
       alert("Error al actualizar cobro.");
@@ -439,7 +444,7 @@ const App: React.FC = () => {
               <h1 className="text-2xl font-bold text-slate-800">
                 {view === 'dashboard' ? 'Panel Principal' : 
                  view === 'clients' ? 'Clientes' : 
-                 view === 'payments' ? 'Cobros' : 
+                 view === 'payments' ? 'Honorarios' : 
                  view === 'users' ? 'Equipo y Permisos' : 'Perfil'}
               </h1>
               <p className="text-slate-500">Estudio Jurídico | {user.name}</p>
@@ -451,7 +456,7 @@ const App: React.FC = () => {
              <h2 className="text-xl font-bold text-slate-800">
                 {view === 'dashboard' ? 'Panel Principal' : 
                  view === 'clients' ? 'Clientes' : 
-                 view === 'payments' ? 'Cobros' : 
+                 view === 'payments' ? 'Honorarios' : 
                  view === 'users' ? 'Equipo y Permisos' : 'Perfil'}
              </h2>
           </div>
@@ -462,6 +467,7 @@ const App: React.FC = () => {
               clients={state.clients} cases={state.cases} payments={state.payments}
               onAddClient={addClient} onUpdateClient={updateClient} onDeleteClient={deleteClient}
               onAddCase={addCase} onUpdateCase={updateCase} onDeleteCase={deleteCase}
+              onAddPayment={addPayment} onUpdatePayment={updatePayment} onDeletePayment={deletePayment}
             />
           )}
           {view === 'payments' && (

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Payment, Client, Currency, Case, Location } from '../types';
-import { digitsToNumber, numberToDigits } from '../utils/currency';
-import CurrencyInput from './CurrencyInput';
+import { Payment, Client, Case } from '../types';
+import { formatDate } from '../utils/date';
+import PaymentFormModal from './PaymentFormModal';
+import PaymentDeleteModal from './PaymentDeleteModal';
+import DateInput from './DateInput';
 
 interface PaymentsProps {
   payments: Payment[];
@@ -17,21 +19,20 @@ const formatAmount = (amount: number) =>
 
 export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, onAddPayment, onUpdatePayment, onDeletePayment }) => {
   const [showModal, setShowModal] = useState(false);
-  const [isFetchingRate, setIsFetchingRate] = useState(false);
-  const [clientSearch, setClientSearch] = useState('');
-  const [showClientDropdown, setShowClientDropdown] = useState(false);
-
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
-  
+
   // Estados para filtro de fechas
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedYear, setSelectedYear] = useState('');
 
-  // Generar lista de años (Año actual y 4 anteriores)
+  // Años disponibles: año actual y todos los años con cobros registrados
   const currentYear = new Date().getFullYear();
-  const years = Array.from({length: 5}, (_, i) => currentYear - i);
+  const years = Array.from(new Set([
+    currentYear,
+    ...payments.map(p => parseInt((p.date || '').slice(0, 4), 10)).filter(y => !isNaN(y))
+  ])).sort((a, b) => b - a);
 
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
@@ -44,43 +45,6 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
       setEndDate('');
     }
   };
-  
-  const [formData, setFormData] = useState({
-    clientId: '',
-    caseId: '',
-    amount: '',
-    currency: 'ARS' as Currency,
-    exchangeRate: '',
-    concept: '',
-    date: new Date().toISOString().split('T')[0],
-    status: 'PAGADO' as 'PAGADO' | 'PENDIENTE',
-    location: 'PICO' as Location
-  });
-
-  // Accepts digits and a single decimal separator (comma or dot).
-  const sanitizeRate = (value: string): string => {
-    const cleaned = value.replace(/[^\d.,]/g, '').replace(',', '.');
-    const [intPart, ...rest] = cleaned.split('.');
-    return rest.length ? `${intPart}.${rest.join('').replace(/[.,]/g, '')}` : intPart;
-  };
-
-  const availableCases = cases.filter(c => c.clientId === formData.clientId && c.status === 'ACTIVO');
-
-  // Clients that have at least one active case in the selected location
-  const clientsForLocation = clients.filter(c =>
-    cases.some(ca => ca.clientId === c.id && ca.location === formData.location && ca.status === 'ACTIVO')
-  ).sort((a, b) => a.lastName.localeCompare(b.lastName));
-
-  const searchFilteredClients = clientSearch.trim()
-    ? clientsForLocation.filter(c =>
-        `${c.lastName} ${c.firstName}`.toLowerCase().includes(clientSearch.toLowerCase())
-      )
-    : clientsForLocation;
-
-  const selectedClientObj = formData.clientId ? clients.find(c => c.id === formData.clientId) : null;
-  const selectedClientDisplayName = selectedClientObj
-    ? `${selectedClientObj.lastName}, ${selectedClientObj.firstName}`
-    : '';
 
   // Filtrado de pagos
   const filteredPayments = payments.filter(p => {
@@ -89,57 +53,8 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
     return true;
   });
 
-  const fetchBnaRate = async () => {
-    setIsFetchingRate(true);
-    // Configurar un timeout de 5 segundos para evitar bloqueos
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-    try {
-      // Usamos DolarApi.com que es pública, gratuita y específica para Argentina
-      const response = await fetch("https://dolarapi.com/v1/dolares/oficial", {
-        signal: controller.signal
-      });
-
-      if (!response.ok) {
-        throw new Error("Servicio no disponible momentáneamente.");
-      }
-      
-      const data = await response.json();
-      
-      // La API devuelve un objeto con { compra: number, venta: number, ... }
-      if (data && data.venta) {
-        setFormData(prev => ({ ...prev, exchangeRate: data.venta.toString() }));
-      } else {
-        throw new Error("Formato de datos incorrecto.");
-      }
-
-    } catch (error: any) { 
-        console.error(error);
-        const msg = error.name === 'AbortError' ? 'La solicitud tardó demasiado.' : (error.message || "Error desconocido");
-        alert("No se pudo obtener la cotización: " + msg);
-    } finally { 
-        clearTimeout(timeoutId);
-        setIsFetchingRate(false); 
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const paymentData: Payment = {
-      id: editingId || Math.random().toString(36).substr(2, 9),
-      clientId: formData.clientId,
-      caseId: formData.caseId,
-      amount: digitsToNumber(formData.amount),
-      currency: formData.currency,
-      exchangeRate: formData.exchangeRate ? parseFloat(formData.exchangeRate) : undefined,
-      concept: formData.concept,
-      date: formData.date,
-      status: formData.status,
-      location: formData.location
-    };
-    editingId ? onUpdatePayment(paymentData) : onAddPayment(paymentData);
-    closeModal();
+  const handleSave = (payment: Payment, isEdit: boolean) => {
+    isEdit ? onUpdatePayment(payment) : onAddPayment(payment);
   };
 
   const handleDelete = () => {
@@ -151,14 +66,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   const closeModal = () => {
     setShowModal(false);
-    setEditingId(null);
-    setClientSearch('');
-    setShowClientDropdown(false);
-    setFormData({
-      clientId: '', caseId: '', amount: '', currency: 'ARS', exchangeRate: '',
-      concept: '', date: new Date().toISOString().split('T')[0], status: 'PAGADO',
-      location: 'PICO'
-    });
+    setEditingPayment(null);
   };
 
   const getClientName = (id: string) => {
@@ -170,16 +78,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
   const startEdit = (e: React.MouseEvent, payment: Payment) => {
     e.stopPropagation();
-    setEditingId(payment.id);
-    setClientSearch('');
-    setShowClientDropdown(false);
-    setFormData({
-      ...payment,
-      amount: numberToDigits(payment.amount),
-      exchangeRate: payment.exchangeRate?.toString() || '',
-      caseId: payment.caseId || '',
-      location: payment.location || 'PICO'
-    });
+    setEditingPayment(payment);
     setShowModal(true);
   };
 
@@ -196,30 +95,28 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               onChange={handleYearChange}
               className="bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-500 outline-none w-full sm:w-auto focus:ring-2 focus:ring-slate-200 cursor-pointer"
             >
-              <option value="">Año...</option>
+              <option value="">Todos los años</option>
               {years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
 
             <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full sm:w-auto">
                 <span className="text-xs font-bold text-slate-400 uppercase">Desde</span>
-                <input 
-                    type="date" 
-                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                <DateInput
+                    className="text-sm font-semibold text-slate-700 w-full sm:w-32"
                     value={startDate}
-                    onChange={(e) => { setStartDate(e.target.value); setSelectedYear(''); }}
+                    onChange={(iso) => { setStartDate(iso); setSelectedYear(''); }}
                 />
             </div>
             <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 w-full sm:w-auto">
                 <span className="text-xs font-bold text-slate-400 uppercase">Hasta</span>
-                <input 
-                    type="date" 
-                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                <DateInput
+                    className="text-sm font-semibold text-slate-700 w-full sm:w-32"
                     value={endDate}
-                    onChange={(e) => { setEndDate(e.target.value); setSelectedYear(''); }}
+                    onChange={(iso) => { setEndDate(iso); setSelectedYear(''); }}
                 />
             </div>
             
-            <button onClick={() => setShowModal(true)} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 shrink-0">
+            <button onClick={() => { setEditingPayment(null); setShowModal(true); }} className="w-full sm:w-auto bg-estudio-dark hover:bg-estudio-primary text-white px-6 py-2 rounded-xl font-semibold transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 shrink-0">
               <span>+</span> Registrar
             </button>
         </div>
@@ -243,7 +140,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
             <tbody className="divide-y divide-slate-50">
               {filteredPayments.map(payment => (
                 <tr key={payment.id} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{payment.date}</td>
+                  <td className="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{formatDate(payment.date)}</td>
                   <td className="px-6 py-4">
                     <span className={`text-[10px] font-bold px-2 py-1 rounded-md border ${
                       payment.location === 'BA' 
@@ -269,18 +166,20 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
                       <button 
                         type="button"
                         onClick={(e) => startEdit(e, payment)} 
-                        className="text-slate-500 hover:text-blue-600 p-2 transition-colors rounded-lg hover:bg-blue-50 border border-transparent hover:border-blue-100"
-                        title="Editar"
+                        className="flex items-center gap-1 text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 transition-colors rounded-lg border border-blue-100 text-xs font-bold"
+                        title="Editar cobro"
                       >
-                        <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                        <svg className="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                        Editar
                       </button>
                       <button 
                         type="button"
                         onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }}
-                        className="text-slate-500 hover:text-red-600 p-2 transition-colors rounded-lg hover:bg-red-50 border border-transparent hover:border-red-100"
-                        title="Eliminar"
+                        className="flex items-center gap-1 text-red-600 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 transition-colors rounded-lg border border-red-100 text-xs font-bold"
+                        title="Eliminar cobro"
                       >
-                        <svg className="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        <svg className="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        Borrar
                       </button>
                     </div>
                   </td>
@@ -301,7 +200,7 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
         {filteredPayments.map(payment => (
           <div key={payment.id} className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-start mb-2">
-              <span className="text-xs font-bold text-slate-400">{payment.date}</span>
+              <span className="text-xs font-bold text-slate-400">{formatDate(payment.date)}</span>
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
                   payment.location === 'BA' 
                     ? 'bg-purple-50 text-purple-700 border-purple-100' 
@@ -326,11 +225,11 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
               </div>
               
               <div className="flex gap-1">
-                 <button onClick={(e) => startEdit(e, payment)} className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                 <button onClick={(e) => startEdit(e, payment)} className="flex items-center gap-1 px-2.5 py-2 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold" title="Editar cobro">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg> Editar
                  </button>
-                 <button onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }} className="p-2 bg-red-50 text-red-500 rounded-lg">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                 <button onClick={(e) => { e.stopPropagation(); setPaymentToDelete(payment); }} className="flex items-center gap-1 px-2.5 py-2 bg-red-50 text-red-500 rounded-lg text-xs font-bold" title="Eliminar cobro">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg> Borrar
                  </button>
               </div>
             </div>
@@ -343,136 +242,22 @@ export const Payments: React.FC<PaymentsProps> = ({ payments, clients, cases, on
 
       {/* Modal Registro/Edición */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in duration-200 max-h-[95vh] overflow-y-auto">
-            <div className="p-6 bg-estudio-dark text-white flex justify-between items-center sticky top-0 z-10">
-              <h2 className="text-xl font-bold">{editingId ? 'Editar Cobro' : 'Registrar Cobro'}</h2>
-              <button onClick={closeModal} className="text-slate-400 hover:text-white text-2xl transition-colors">&times;</button>
-            </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              
-              <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                <label className="block text-[10px] font-bold text-blue-800 uppercase mb-1">Sede</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'PICO' ? 'bg-white border-blue-500 text-blue-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
-                    <input type="radio" name="location" value="PICO" checked={formData.location === 'PICO'} onChange={() => { setFormData({...formData, location: 'PICO', clientId: '', caseId: ''}); setClientSearch(''); }} className="hidden" />
-                    📍 Gral. Pico
-                  </label>
-                  <label className={`cursor-pointer flex items-center justify-center py-3 rounded-lg border text-sm font-semibold transition-all ${formData.location === 'BA' ? 'bg-white border-purple-500 text-purple-700 shadow-sm' : 'border-transparent text-slate-500 hover:bg-white/50'}`}>
-                    <input type="radio" name="location" value="BA" checked={formData.location === 'BA'} onChange={() => { setFormData({...formData, location: 'BA', clientId: '', caseId: ''}); setClientSearch(''); }} className="hidden" />
-                    📍 Buenos Aires
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Cliente</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder={selectedClientDisplayName || 'Buscar cliente...'}
-                    className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none"
-                    value={showClientDropdown ? clientSearch : selectedClientDisplayName}
-                    onChange={e => {
-                      setClientSearch(e.target.value);
-                      setShowClientDropdown(true);
-                      if (!e.target.value) setFormData({...formData, clientId: '', caseId: ''});
-                    }}
-                    onFocus={() => { setClientSearch(''); setShowClientDropdown(true); }}
-                    onBlur={() => setTimeout(() => setShowClientDropdown(false), 150)}
-                  />
-                  {showClientDropdown && (
-                    <div className="absolute z-50 w-full bg-white border border-slate-200 rounded-xl shadow-xl mt-1 max-h-48 overflow-y-auto">
-                      {searchFilteredClients.length > 0 ? searchFilteredClients.map(c => (
-                        <button key={c.id} type="button"
-                          className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-sm font-medium border-b last:border-0 border-slate-100"
-                          onMouseDown={e => { e.preventDefault(); setFormData({...formData, clientId: c.id, caseId: ''}); setClientSearch(''); setShowClientDropdown(false); }}>
-                          {c.lastName}, {c.firstName}
-                        </button>
-                      )) : (
-                        <p className="px-4 py-3 text-sm text-slate-400 text-center">
-                          {clientsForLocation.length === 0
-                            ? 'Sin clientes con causas activas en esta sede'
-                            : 'Sin resultados'}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {/* Hidden required input for validation */}
-                <input type="text" className="sr-only" required readOnly value={formData.clientId} tabIndex={-1} />
-              </div>
-              
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Causa / Expediente</label>
-                <select required className="w-full px-4 py-3 border rounded-xl bg-slate-50 focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.caseId} onChange={e => setFormData({...formData, caseId: e.target.value})} disabled={!formData.clientId}>
-                  <option value="">Seleccionar causa...</option>
-                  {availableCases.map(c => <option key={c.id} value={c.id}>{c.title} ({c.currency})</option>)}
-                  {availableCases.length === 0 && formData.clientId && <option disabled>Sin causas activas</option>}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Monto</label>
-                  <CurrencyInput required placeholder={`${formData.currency === 'USD' ? 'US$' : '$'} 0,00`} className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" digits={formData.amount} currency={formData.currency} onDigitsChange={d => setFormData(prev => ({ ...prev, amount: d }))} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Moneda</label>
-                  <select className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.currency} onChange={e => setFormData({...formData, currency: e.target.value as Currency})}>
-                    <option value="ARS">ARS</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-              </div>
-              
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <div className="flex justify-between items-center mb-2">
-                  <label className="block text-xs font-bold text-estudio-dark">Cotización Dólar BNA</label>
-                  <button type="button" onClick={fetchBnaRate} disabled={isFetchingRate} className="text-[10px] bg-white hover:bg-slate-50 text-estudio-dark px-3 py-1 rounded-lg border shadow-sm transition-colors">
-                    {isFetchingRate ? '⌛' : '✨ Obtener'}
-                  </button>
-                </div>
-                <input type="text" inputMode="decimal" placeholder="Ej: 1100,50" className="w-full px-4 py-3 border rounded-xl bg-white font-bold focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.exchangeRate} onChange={e => setFormData({...formData, exchangeRate: sanitizeRate(e.target.value)})} />
-              </div>
-
-              <input required type="text" placeholder="Concepto (Ej: Adelanto)" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none" value={formData.concept} onChange={e => setFormData({...formData, concept: e.target.value})} />
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input required type="date" className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
-                <select className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-estudio-primary/20 outline-none bg-white" value={formData.status} onChange={e => setFormData({...formData, status: e.target.value as any})}>
-                  <option value="PAGADO">Cobrado</option>
-                  <option value="PENDIENTE">Pendiente</option>
-                </select>
-              </div>
-
-              <button type="submit" className="w-full bg-estudio-dark text-white font-bold py-3 rounded-xl hover:bg-estudio-primary shadow-lg transition-colors">Confirmar</button>
-            </form>
-          </div>
-        </div>
+        <PaymentFormModal
+          clients={clients}
+          cases={cases}
+          payment={editingPayment}
+          onSave={handleSave}
+          onClose={closeModal}
+        />
       )}
 
       {/* Modal Eliminación Pago */}
       {paymentToDelete && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[120] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl animate-in fade-in zoom-in duration-200 border-2 border-red-50">
-             <div className="text-center mb-4">
-               <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3 text-red-600">
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-               </div>
-               <h3 className="text-lg font-bold text-slate-800">¿Eliminar cobro?</h3>
-               <p className="text-sm text-slate-500 mt-2">
-                 Concepto: <span className="font-semibold">{paymentToDelete.concept}</span>
-                 <br />
-                 Monto: <span className="font-semibold">{paymentToDelete.currency === 'USD' ? 'U$D' : 'ARS $'} {formatAmount(paymentToDelete.amount)}</span>
-               </p>
-             </div>
-             <div className="flex gap-3">
-               <button onClick={() => setPaymentToDelete(null)} className="flex-1 py-3 text-slate-500 font-bold hover:bg-slate-50 rounded-xl transition-colors">Cancelar</button>
-               <button onClick={handleDelete} className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-700 shadow-lg transition-colors">Eliminar</button>
-             </div>
-          </div>
-        </div>
+        <PaymentDeleteModal
+          payment={paymentToDelete}
+          onConfirm={handleDelete}
+          onCancel={() => setPaymentToDelete(null)}
+        />
       )}
     </div>
   );
