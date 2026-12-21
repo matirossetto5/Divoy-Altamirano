@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { AppState, Location } from '../types';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { formatDate } from '../utils/date';
+import DateInput from './DateInput';
 
 interface DashboardProps {
   state: AppState;
@@ -32,17 +34,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
   const [chartCurrency, setChartCurrency] = useState<'ARS' | 'USD'>('ARS');
   const [locationFilter, setLocationFilter] = useState<'ALL' | Location>('ALL');
   
-  // Estados para filtro de fechas
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [selectedYear, setSelectedYear] = useState('');
-
-  // Generar lista de años (Año actual y 4 anteriores)
+  // Por defecto se muestran los ingresos del AÑO EN CURSO.
   const currentYear = new Date().getFullYear();
-  const years = Array.from({length: 5}, (_, i) => currentYear - i);
+  const [startDate, setStartDate] = useState(`${currentYear}-01-01`);
+  const [endDate, setEndDate] = useState(`${currentYear}-12-31`);
+  const [selectedYear, setSelectedYear] = useState(String(currentYear));
 
-  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
+  // Años disponibles: año actual y todos los años con cobros registrados
+  const years = useMemo(() => Array.from(new Set([
+    currentYear,
+    ...state.payments.map(p => parseInt((p.date || '').slice(0, 4), 10)).filter(y => !isNaN(y))
+  ])).sort((a, b) => b - a), [state.payments, currentYear]);
+
+  const selectYear = (val: string) => {
     setSelectedYear(val);
     if (val) {
       setStartDate(`${val}-01-01`);
@@ -52,6 +56,29 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       setEndDate('');
     }
   };
+
+  const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => selectYear(e.target.value);
+
+  // Histórico de ingresos cobrados por año (respeta el filtro de sede)
+  const yearlyHistory = useMemo(() => {
+    const map = new Map<number, { ars: number; usd: number }>();
+    state.payments.forEach(p => {
+      if (p.status !== 'PAGADO') return;
+      if (locationFilter !== 'ALL' && (p.location || 'PICO') !== locationFilter) return;
+      const y = parseInt((p.date || '').slice(0, 4), 10);
+      if (isNaN(y)) return;
+      const entry = map.get(y) || { ars: 0, usd: 0 };
+      if (p.currency === 'USD') entry.usd += p.amount; else entry.ars += p.amount;
+      map.set(y, entry);
+    });
+    return Array.from(map.entries()).sort((a, b) => b[0] - a[0]).map(([year, v]) => ({ year, ...v }));
+  }, [state.payments, locationFilter]);
+
+  const periodLabel = selectedYear
+    ? `Año ${selectedYear}`
+    : (startDate || endDate)
+      ? `${startDate ? formatDate(startDate) : 'Inicio'} – ${endDate ? formatDate(endDate) : 'Hoy'}`
+      : 'Histórico Total';
 
   // Filtrar pagos según la sede seleccionada Y el rango de fechas
   const filteredPayments = useMemo(() => {
@@ -137,32 +164,43 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
     return c ? `${c.lastName}, ${c.firstName}` : '';
   };
 
-  // --- LÓGICA PARA EL GRÁFICO (Últimos 6 meses fijos para ver tendencia) ---
+  // --- LÓGICA PARA EL GRÁFICO ---
+  // Año seleccionado: sus 12 meses. Rango de fechas: los meses del rango (máx. 24).
+  // Histórico total: últimos 12 meses.
   const chartData = useMemo(() => {
-    const data = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date();
-      d.setMonth(d.getMonth() - i);
+    const now = new Date();
+    let from: Date;
+    let to: Date;
+    if (selectedYear) {
+      from = new Date(parseInt(selectedYear, 10), 0, 1);
+      to = new Date(parseInt(selectedYear, 10), 11, 1);
+    } else if (startDate || endDate) {
+      to = endDate ? new Date(parseInt(endDate.slice(0, 4), 10), parseInt(endDate.slice(5, 7), 10) - 1, 1) : new Date(now.getFullYear(), now.getMonth(), 1);
+      from = startDate ? new Date(parseInt(startDate.slice(0, 4), 10), parseInt(startDate.slice(5, 7), 10) - 1, 1) : new Date(to.getFullYear(), to.getMonth() - 11, 1);
+      const minFrom = new Date(to.getFullYear(), to.getMonth() - 23, 1);
+      if (from < minFrom) from = minFrom;
+      if (from > to) from = new Date(to);
+    } else {
+      to = new Date(now.getFullYear(), now.getMonth(), 1);
+      from = new Date(to.getFullYear(), to.getMonth() - 11, 1);
+    }
+
+    const data: { key: string; name: string; amount: number }[] = [];
+    for (let d = new Date(from); d <= to; d.setMonth(d.getMonth() + 1)) {
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleString('es-ES', { month: 'short' });
+      const label = d.toLocaleString('es-AR', { month: 'short' });
       const year = d.getFullYear().toString().slice(-2);
-      
       data.push({ key, name: `${label} ${year}`, amount: 0 });
     }
 
-    // Para el gráfico usamos filteredPayments para respetar la SEDE y FECHAS seleccionadas por el usuario
-    // Si el usuario selecciona un rango, el gráfico mostrará data dentro de ese rango que coincida con los meses.
     filteredPayments.forEach(p => {
       if (p.status !== 'PAGADO' || p.currency !== chartCurrency) return;
-      const pDateKey = p.date.substring(0, 7); 
-      const monthEntry = data.find(m => m.key === pDateKey);
-      if (monthEntry) {
-        monthEntry.amount += p.amount;
-      }
+      const monthEntry = data.find(m => m.key === (p.date || '').substring(0, 7));
+      if (monthEntry) monthEntry.amount += p.amount;
     });
 
     return data;
-  }, [filteredPayments, chartCurrency]);
+  }, [filteredPayments, chartCurrency, selectedYear, startDate, endDate]);
 
   return (
     <div className="space-y-6">
@@ -201,34 +239,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
               onChange={handleYearChange}
               className="bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-500 outline-none focus:ring-2 focus:ring-slate-200 cursor-pointer"
             >
-              <option value="">Año...</option>
+              <option value="">Histórico total</option>
               {years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
 
             <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 grow sm:grow-0">
                 <span className="text-xs font-bold text-slate-400 uppercase">Desde</span>
-                <input 
-                    type="date" 
-                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                <DateInput
+                    className="text-sm font-semibold text-slate-700 w-full sm:w-32"
                     value={startDate}
-                    onChange={(e) => { setStartDate(e.target.value); setSelectedYear(''); }}
+                    onChange={(iso) => { setStartDate(iso); setSelectedYear(''); }}
                 />
             </div>
             <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 grow sm:grow-0">
                 <span className="text-xs font-bold text-slate-400 uppercase">Hasta</span>
-                <input 
-                    type="date" 
-                    className="bg-transparent text-sm font-semibold text-slate-700 outline-none w-full sm:w-auto"
+                <DateInput
+                    className="text-sm font-semibold text-slate-700 w-full sm:w-32"
                     value={endDate}
-                    onChange={(e) => { setEndDate(e.target.value); setSelectedYear(''); }}
+                    onChange={(iso) => { setEndDate(iso); setSelectedYear(''); }}
                 />
             </div>
-            {(startDate || endDate) && (
+            {selectedYear !== String(currentYear) && (
                 <button 
-                    onClick={() => { setStartDate(''); setEndDate(''); setSelectedYear(''); }}
-                    className="text-xs font-bold text-red-500 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors"
+                    onClick={() => selectYear(String(currentYear))}
+                    className="text-xs font-bold text-slate-500 hover:bg-slate-100 px-3 py-2 rounded-xl transition-colors"
                 >
-                    Limpiar
+                    Volver a {currentYear}
                 </button>
             )}
           </div>
@@ -237,7 +273,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       {/* SECCIÓN DE TOTALES COBRADOS */}
       <div>
           <h2 className="text-sm font-bold text-slate-400 uppercase tracking-widest px-1 mb-2">
-            Ingresos Percibidos {startDate || endDate ? '(Filtrado por fecha)' : '(Histórico Total)'}
+            Ingresos Percibidos ({periodLabel})
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-emerald-500">
@@ -245,7 +281,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
               <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">ARS $ {totalPaidArs.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               <div className="mt-2 text-xs text-emerald-600 font-bold uppercase tracking-tighter flex justify-between">
                  <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
-                 {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
+                 <span className="text-slate-400">{periodLabel}</span>
               </div>
             </div>
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-100 shadow-sm border-l-4 border-l-blue-500">
@@ -253,7 +289,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
               <p className="text-2xl md:text-3xl font-bold text-slate-900 truncate">U$D {totalPaidUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               <div className="mt-2 text-xs text-blue-600 font-bold uppercase tracking-tighter flex justify-between">
                  <span>{locationFilter === 'ALL' ? 'Todas las sedes' : `Sede ${locationFilter === 'PICO' ? 'Gral. Pico' : 'Bs. As.'}`}</span>
-                 {startDate && <span className="text-slate-400">Desde: {startDate}</span>}
+                 <span className="text-slate-400">{periodLabel}</span>
               </div>
             </div>
           </div>
@@ -264,6 +300,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
           <h3 className="text-lg font-bold text-slate-800 flex flex-wrap items-center gap-2">
             <span>📈</span> Evolución de Ingresos
+            <span className="text-xs font-normal text-slate-400">({selectedYear ? selectedYear : (startDate || endDate) ? periodLabel : 'últimos 12 meses'})</span>
             {locationFilter !== 'ALL' && (
                 <span className={`text-xs px-2 py-0.5 rounded-full ${locationFilter === 'PICO' ? 'bg-indigo-100 text-indigo-700' : 'bg-purple-100 text-purple-700'}`}>
                     {locationFilter === 'PICO' ? 'Pico' : 'BA'}
@@ -308,11 +345,58 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
                 dataKey="amount" 
                 fill={chartCurrency === 'ARS' ? '#10b981' : '#3b82f6'} 
                 radius={[6, 6, 0, 0]} 
-                barSize={32}
+                maxBarSize={32}
                 animationDuration={1500}
               />
             </BarChart>
           </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* HISTÓRICO DE INGRESOS POR AÑO */}
+      <div className="bg-white p-4 md:p-6 rounded-2xl border border-slate-100 shadow-sm">
+        <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <span>🗂️</span> Histórico de Ingresos por Año
+          </h3>
+          <span className="text-xs text-slate-400">Tocá un año para ver el detalle</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="text-[10px] font-bold text-slate-400 uppercase border-b border-slate-100">
+                <th className="py-2 pr-4">Año</th>
+                <th className="py-2 pr-4 text-right">Cobrado (ARS)</th>
+                <th className="py-2 text-right">Cobrado (USD)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {yearlyHistory.map(row => (
+                <tr
+                  key={row.year}
+                  onClick={() => selectYear(String(row.year))}
+                  className={`cursor-pointer transition-colors ${selectedYear === String(row.year) ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}
+                >
+                  <td className="py-2.5 pr-4 font-bold text-slate-800">{row.year}</td>
+                  <td className="py-2.5 pr-4 text-right font-semibold text-slate-700 whitespace-nowrap">ARS $ {row.ars.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td className="py-2.5 text-right font-semibold text-slate-700 whitespace-nowrap">U$D {row.usd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                </tr>
+              ))}
+              {yearlyHistory.length > 1 && (
+                <tr
+                  onClick={() => selectYear('')}
+                  className={`cursor-pointer border-t-2 border-slate-100 ${!selectedYear && !startDate && !endDate ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}
+                >
+                  <td className="py-2.5 pr-4 font-bold text-slate-500 uppercase text-xs">Total histórico</td>
+                  <td className="py-2.5 pr-4 text-right font-bold text-slate-900 whitespace-nowrap">ARS $ {yearlyHistory.reduce((a, r) => a + r.ars, 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td className="py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">U$D {yearlyHistory.reduce((a, r) => a + r.usd, 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                </tr>
+              )}
+              {yearlyHistory.length === 0 && (
+                <tr><td colSpan={3} className="py-6 text-center text-slate-400 italic">Todavía no hay cobros registrados.</td></tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -338,7 +422,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
       {/* Movimientos Recientes */}
       <div className="bg-white p-4 md:p-6 rounded-2xl border border-slate-100 shadow-sm">
         <h3 className="text-lg font-bold text-slate-800 mb-6 flex flex-wrap items-center gap-2">
-          <span>🕒</span> Movimientos {startDate || endDate ? '(Filtrados)' : 'Recientes'}
+          <span>🕒</span> Movimientos Recientes <span className="text-xs font-normal text-slate-400">({periodLabel})</span>
           {locationFilter !== 'ALL' && (
               <span className="text-xs font-normal text-slate-400 ml-2">
                   (Sede {locationFilter === 'PICO' ? 'Pico' : 'Bs. As.'})
@@ -361,7 +445,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ state }) => {
                         {payment.location === 'BA' ? 'BsAs' : 'Pico'}
                       </p>
                       <span className="text-[10px] text-slate-300">•</span>
-                      <p className="text-[9px] text-slate-400">{payment.date}</p>
+                      <p className="text-[9px] text-slate-400">{formatDate(payment.date)}</p>
                   </div>
                 </div>
               </div>

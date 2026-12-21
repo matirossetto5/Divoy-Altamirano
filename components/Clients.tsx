@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Client, Payment, Currency, Case, Location } from '../types';
 import { digitsToNumber, numberToDigits } from '../utils/currency';
+import { formatDate } from '../utils/date';
 import CurrencyInput from './CurrencyInput';
+import PaymentFormModal from './PaymentFormModal';
+import PaymentDeleteModal from './PaymentDeleteModal';
 
 interface ClientsProps {
   clients: Client[];
@@ -13,6 +16,9 @@ interface ClientsProps {
   onAddCase: (newCase: Case) => void;
   onUpdateCase: (updatedCase: Case) => void;
   onDeleteCase: (caseId: string) => void;
+  onAddPayment: (payment: Payment) => void;
+  onUpdatePayment: (payment: Payment) => void;
+  onDeletePayment: (paymentId: string) => void;
 }
 
 const toTitleCase = (str: string) =>
@@ -24,7 +30,8 @@ const formatAmount = (amount: number) =>
 export const Clients: React.FC<ClientsProps> = ({
   clients, cases, payments,
   onAddClient, onUpdateClient, onDeleteClient,
-  onAddCase, onUpdateCase, onDeleteCase
+  onAddCase, onUpdateCase, onDeleteCase,
+  onAddPayment, onUpdatePayment, onDeletePayment
 }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -41,6 +48,42 @@ export const Clients: React.FC<ClientsProps> = ({
   const [caseForm, setCaseForm] = useState({
     title: '', description: '', totalFees: '', currency: 'ARS' as Currency, status: 'ACTIVO' as 'ACTIVO' | 'CERRADO', location: 'PICO' as Location
   });
+  const caseFormRef = useRef<HTMLFormElement>(null);
+
+  // Cobros desde la ficha del cliente
+  const [paymentModal, setPaymentModal] = useState<{ payment: Payment | null; caseId?: string } | null>(null);
+  const [paymentToDelete, setPaymentToDelete] = useState<Payment | null>(null);
+
+  // Al abrir el formulario de causa (nueva o edición), llevarlo a la vista
+  useEffect(() => {
+    if (showCaseForm) caseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showCaseForm, editingCaseId]);
+
+  const startEditCase = (c: Case) => {
+    setEditingCaseId(c.id);
+    setCaseForm({ title: c.title, description: c.description || '', totalFees: numberToDigits(c.totalFees), currency: c.currency, status: (c.status === 'CERRADO' ? 'CERRADO' : 'ACTIVO'), location: c.location || 'PICO' });
+    setShowCaseForm(true);
+  };
+
+  const openNewPayment = (caseId?: string) => {
+    // Si no se eligió causa y el cliente tiene una sola activa, preseleccionarla
+    if (!caseId && selectedClient) {
+      const active = cases.filter(c => c.clientId === selectedClient.id && c.status === 'ACTIVO');
+      if (active.length === 1) caseId = active[0].id;
+    }
+    setPaymentModal({ payment: null, caseId });
+  };
+  const openEditPayment = (p: Payment) => setPaymentModal({ payment: p });
+
+  const handleSavePayment = (payment: Payment, isEdit: boolean) => {
+    isEdit ? onUpdatePayment(payment) : onAddPayment(payment);
+  };
+
+  const closeFicha = () => {
+    setSelectedClient(null);
+    setExpandedCaseId(null);
+    resetCaseForm();
+  };
 
   const handleCreateOrUpdateClient = (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +148,7 @@ export const Clients: React.FC<ClientsProps> = ({
       currency: caseForm.currency,
       status: caseForm.status,
       location: caseForm.location,
-      createdAt: new Date().toISOString()
+      createdAt: (editingCaseId && cases.find(c => c.id === editingCaseId)?.createdAt) || new Date().toISOString()
     };
     editingCaseId ? onUpdateCase(caseData) : onAddCase(caseData);
     resetCaseForm();
@@ -313,7 +356,7 @@ export const Clients: React.FC<ClientsProps> = ({
                 <h2 className="text-lg md:text-xl font-bold">{selectedClient.lastName}, {selectedClient.firstName}</h2>
                 <p className="text-xs text-slate-400">Expedientes y Honorarios</p>
               </div>
-              <button onClick={() => setSelectedClient(null)} className="text-2xl text-slate-400 hover:text-white transition-colors p-2">&times;</button>
+              <button onClick={closeFicha} className="text-2xl text-slate-400 hover:text-white transition-colors p-2">&times;</button>
             </div>
             
             <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-slate-50 custom-scrollbar pb-20 md:pb-6">
@@ -321,13 +364,18 @@ export const Clients: React.FC<ClientsProps> = ({
                  <h3 className="font-bold text-slate-700 flex items-center gap-2">
                     <span>📁</span> Causas
                  </h3>
-                 <button onClick={() => setShowCaseForm(true)} className="bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 transition-colors flex items-center gap-1 active:scale-95">
-                    <span>+</span> Nueva
-                 </button>
+                 <div className="flex gap-2">
+                   <button onClick={() => openNewPayment()} className="bg-estudio-dark text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-estudio-primary transition-colors flex items-center gap-1 active:scale-95">
+                      <span>+</span> Registrar Cobro
+                   </button>
+                   <button onClick={() => { resetCaseForm(); setShowCaseForm(true); }} className="bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 transition-colors flex items-center gap-1 active:scale-95">
+                      <span>+</span> Nueva Causa
+                   </button>
+                 </div>
                </div>
 
                {showCaseForm && (
-                 <form onSubmit={handleSaveCase} className="bg-white p-4 md:p-6 rounded-2xl border-2 border-emerald-100 mb-6 space-y-4 shadow-sm animate-in fade-in duration-300">
+                 <form ref={caseFormRef} onSubmit={handleSaveCase} className="scroll-mt-4 bg-white p-4 md:p-6 rounded-2xl border-2 border-emerald-100 mb-6 space-y-4 shadow-sm animate-in fade-in duration-300">
                    <div className="flex justify-between items-center mb-2">
                       <h4 className="font-bold text-emerald-800 text-sm">{editingCaseId ? 'Editar Causa' : 'Nueva Causa'}</h4>
                       <button type="button" onClick={resetCaseForm} className="text-xs text-slate-400 hover:text-slate-600 p-2">Cerrar</button>
@@ -338,11 +386,11 @@ export const Clients: React.FC<ClientsProps> = ({
                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-2">Sede del Expediente</label>
                       <div className="flex gap-4">
                          <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" name="location" value="PICO" checked={caseForm.location === 'PICO'} onChange={() => setCaseForm({...caseForm, location: 'PICO'})} className="text-emerald-600 focus:ring-emerald-500" />
+                            <input type="radio" name="case-location" value="PICO" checked={caseForm.location === 'PICO'} onChange={() => setCaseForm({...caseForm, location: 'PICO'})} className="text-emerald-600 focus:ring-emerald-500" />
                             <span className="text-sm font-medium text-slate-700">Gral. Pico</span>
                          </label>
                          <label className="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" name="location" value="BA" checked={caseForm.location === 'BA'} onChange={() => setCaseForm({...caseForm, location: 'BA'})} className="text-purple-600 focus:ring-purple-500" />
+                            <input type="radio" name="case-location" value="BA" checked={caseForm.location === 'BA'} onChange={() => setCaseForm({...caseForm, location: 'BA'})} className="text-purple-600 focus:ring-purple-500" />
                             <span className="text-sm font-medium text-slate-700">Buenos Aires</span>
                          </label>
                       </div>
@@ -357,6 +405,15 @@ export const Clients: React.FC<ClientsProps> = ({
                         <option value="USD">USD</option>
                       </select>
                    </div>
+                   {editingCaseId && (
+                     <div>
+                       <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Estado</label>
+                       <select className="w-full p-3 border rounded-xl bg-white" value={caseForm.status} onChange={e => setCaseForm({...caseForm, status: e.target.value as 'ACTIVO' | 'CERRADO'})}>
+                         <option value="ACTIVO">Activa</option>
+                         <option value="CERRADO">Cerrada</option>
+                       </select>
+                     </div>
+                   )}
                    <div className="flex justify-end gap-2 pt-2">
                      <button type="button" onClick={resetCaseForm} className="text-sm font-bold text-slate-400 px-4 py-2 hover:text-slate-600">Cancelar</button>
                      <button type="submit" className="bg-emerald-600 text-white px-6 py-2 rounded-xl font-bold text-sm hover:bg-emerald-700 shadow-lg">Confirmar</button>
@@ -366,7 +423,8 @@ export const Clients: React.FC<ClientsProps> = ({
 
                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  {cases.filter(c => c.clientId === selectedClient.id).map(c => {
-                   const paymentsList = payments.filter(p => p.caseId === c.id && p.status === 'PAGADO');
+                   const casePayments = payments.filter(p => p.caseId === c.id);
+                   const paymentsList = casePayments.filter(p => p.status === 'PAGADO');
                    
                    // Lógica de conversión para mostrar total cobrado correctamente
                    const totalPaid = paymentsList.reduce((sum, p) => {
@@ -396,11 +454,14 @@ export const Clients: React.FC<ClientsProps> = ({
                                 <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${c.location === 'BA' ? 'bg-purple-50 text-purple-700 border-purple-100' : 'bg-indigo-50 text-indigo-700 border-indigo-100'}`}>
                                     {c.location === 'BA' ? 'BA' : 'PICO'}
                                 </span>
+                                {c.status === 'CERRADO' && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded border bg-slate-100 text-slate-500 border-slate-200">CERRADA</span>
+                                )}
                               </div>
                            </div>
                            <div className="flex gap-1 shrink-0 ml-2">
-                             <button onClick={() => { setEditingCaseId(c.id); setCaseForm({ title: c.title, description: c.description || '', totalFees: numberToDigits(c.totalFees), currency: c.currency, status: c.status as any, location: c.location || 'PICO' }); setShowCaseForm(true); }} className="p-1.5 text-blue-500 bg-blue-50 rounded hover:bg-blue-100 transition-colors" title="Editar">✏️</button>
-                             <button onClick={() => { if(window.confirm('¿Borrar causa?')) onDeleteCase(c.id); }} className="p-1.5 text-red-500 bg-red-50 rounded hover:bg-red-100 transition-colors" title="Borrar">🗑️</button>
+                             <button onClick={() => startEditCase(c)} className="px-2 py-1 text-xs font-bold text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors" title="Editar causa y honorarios pactados">✏️ Editar</button>
+                             <button onClick={() => { if(window.confirm('¿Borrar causa? También se borrarán sus cobros.')) onDeleteCase(c.id); }} className="px-2 py-1 text-xs font-bold text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors" title="Borrar causa">🗑️</button>
                            </div>
                         </div>
                         <p className="text-xs text-slate-400 mb-4 line-clamp-2 min-h-[2.5em]">{c.description || 'Sin descripción'}</p>
@@ -420,12 +481,18 @@ export const Clients: React.FC<ClientsProps> = ({
                         </div>
 
                         {/* Botón para ver pagos */}
-                        <div className="mt-4 pt-3 border-t border-slate-100 flex justify-center">
+                        <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center gap-2">
+                          <button
+                            onClick={() => openNewPayment(c.id)}
+                            className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 px-3 py-1.5 rounded-lg transition-colors"
+                          >
+                            + Registrar cobro
+                          </button>
                           <button 
                             onClick={() => setExpandedCaseId(expandedCaseId === c.id ? null : c.id)}
                             className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition-colors"
                           >
-                            {expandedCaseId === c.id ? 'Ocultar Pagos' : 'Ver Pagos'}
+                            {expandedCaseId === c.id ? 'Ocultar Cobros' : `Ver Cobros (${casePayments.length})`}
                             <svg className={`w-4 h-4 transition-transform ${expandedCaseId === c.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                           </button>
                         </div>
@@ -433,26 +500,35 @@ export const Clients: React.FC<ClientsProps> = ({
                         {/* Lista de pagos */}
                         {expandedCaseId === c.id && (
                           <div className="mt-3 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-100 animate-in fade-in slide-in-from-top-2 duration-200">
-                            {paymentsList.length > 0 ? paymentsList.map(p => (
-                              <div key={p.id} className="flex justify-between items-center text-sm border-b border-slate-200 last:border-0 pb-2 last:pb-0 pt-2 first:pt-0">
-                                <div>
-                                  <p className="font-semibold text-slate-800">{p.concept}</p>
-                                  <p className="text-[10px] text-slate-500">{p.date}</p>
-                                </div>
-                                <div className="text-right">
-                                  <div className="flex items-center gap-1 justify-end">
-                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${p.currency === 'USD' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-blue-50 text-blue-700 border-blue-100'}`}>
-                                      {p.currency}
-                                    </span>
-                                    <p className="font-bold text-slate-900">{p.currency === 'USD' ? 'U$D' : '$'} {formatAmount(p.amount)}</p>
+                            {casePayments.length > 0 ? casePayments.map(p => (
+                              <div key={p.id} className="text-sm border-b border-slate-200 last:border-0 pb-2 last:pb-0 pt-2 first:pt-0">
+                                <div className="flex justify-between items-center gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-slate-800 truncate">{p.concept}</p>
+                                    <p className="text-[10px] text-slate-500">
+                                      {formatDate(p.date)}
+                                      {p.status === 'PENDIENTE' && <span className="ml-1 font-bold text-amber-600">• PENDIENTE</span>}
+                                    </p>
                                   </div>
-                                  {p.currency !== c.currency && p.exchangeRate && (
-                                    <p className="text-[9px] text-slate-400">Cotiz: ${formatAmount(p.exchangeRate)}</p>
-                                  )}
+                                  <div className="text-right shrink-0">
+                                    <div className="flex items-center gap-1 justify-end">
+                                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${p.currency === 'USD' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-blue-50 text-blue-700 border-blue-100'}`}>
+                                        {p.currency}
+                                      </span>
+                                      <p className="font-bold text-slate-900">{p.currency === 'USD' ? 'U$D' : '$'} {formatAmount(p.amount)}</p>
+                                    </div>
+                                    {p.currency !== c.currency && p.exchangeRate && (
+                                      <p className="text-[9px] text-slate-400">Cotiz: ${formatAmount(p.exchangeRate)}</p>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex justify-end gap-2 mt-1.5">
+                                  <button onClick={() => openEditPayment(p)} className="text-[11px] font-bold text-blue-600 bg-white hover:bg-blue-50 border border-blue-100 px-2 py-1 rounded-lg transition-colors">✏️ Editar</button>
+                                  <button onClick={() => setPaymentToDelete(p)} className="text-[11px] font-bold text-red-600 bg-white hover:bg-red-50 border border-red-100 px-2 py-1 rounded-lg transition-colors">🗑️ Borrar</button>
                                 </div>
                               </div>
                             )) : (
-                              <p className="text-xs text-center text-slate-400 py-2">No hay pagos registrados.</p>
+                              <p className="text-xs text-center text-slate-400 py-2">No hay cobros registrados.</p>
                             )}
                           </div>
                         )}
@@ -469,6 +545,34 @@ export const Clients: React.FC<ClientsProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Registro/Edición de Cobro desde la ficha */}
+      {paymentModal && selectedClient && (
+        <PaymentFormModal
+          clients={clients}
+          cases={cases}
+          payment={paymentModal.payment}
+          lockClient
+          defaults={{
+            clientId: selectedClient.id,
+            caseId: paymentModal.caseId,
+            location: cases.find(c => c.id === paymentModal.caseId)?.location
+              || cases.find(c => c.clientId === selectedClient.id && c.status === 'ACTIVO')?.location
+              || 'PICO',
+            currency: cases.find(c => c.id === paymentModal.caseId)?.currency
+          }}
+          onSave={handleSavePayment}
+          onClose={() => setPaymentModal(null)}
+        />
+      )}
+
+      {paymentToDelete && (
+        <PaymentDeleteModal
+          payment={paymentToDelete}
+          onConfirm={() => { onDeletePayment(paymentToDelete.id); setPaymentToDelete(null); }}
+          onCancel={() => setPaymentToDelete(null)}
+        />
       )}
     </div>
   );
